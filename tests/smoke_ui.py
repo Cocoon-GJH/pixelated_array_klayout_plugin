@@ -26,10 +26,17 @@ def main():
         return 1
 
     # every handler must return quietly when there is no GUI
-    for handler in (ui._build_full_chip, ui._verify_chip, ui._show_violations,
+    for handler in (ui._build_full_chip, ui._single_patch, ui._verify_chip, ui._show_violations,
                     ui._export_view, ui._export_views, ui._statistics):
         handler()
     print("handlers no-op     : OK")
+
+    from design100 import dialogs
+    no_dialog = dialogs.ask_patch_params() is None
+    print("dialog no-op       :", no_dialog)
+    if not no_dialog:
+        print("FAIL: the parameter dialog must not open without a main window")
+        return 1
     return 0
 
 

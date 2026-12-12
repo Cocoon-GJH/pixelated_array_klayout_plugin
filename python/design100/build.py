@@ -392,3 +392,37 @@ def write_table(path, table):
                 vals.append(("%.4f" % v) if isinstance(v, float) else str(v))
             fp.write(",".join(vals) + "\n")
 
+
+
+def build_single_patch(px_nm, py_nm, r_nm, size_um=50.0, npts=12, mode="inscribed",
+                       label="00", label_h_um=7.0, top_name="SINGLE_PATCH"):
+    """Build one patch (pillar array + id label) centred on the origin.
+
+    This is the "single patch" GUI action: the same rules as the full chip, but one
+    field only, so a parameter change can be inspected immediately.
+    """
+    ly = pya.Layout()
+    ly.dbu = pcell.DBU
+    pcell.register_pcells(ly)
+    top = ly.create_cell(top_name)
+
+    patch = ly.create_cell("PatchArray", {
+        "px_nm": int(px_nm), "py_nm": int(py_nm), "r_nm": int(r_nm),
+        "size_um": float(size_um), "npts": int(npts), "mode": mode, "tag": "single",
+        "l_pillar": pya.LayerInfo(*pcell.LAYER_PILLAR)})
+    pbb = patch.bbox()
+    x0 = -int(round((pbb.left + pbb.right) / 2.0))
+    y0 = -int(round((pbb.bottom + pbb.top) / 2.0))
+    top.insert(pya.CellInstArray(patch.cell_index(), pya.Trans(x0, y0)))
+
+    if label:
+        lbl = ly.create_cell("MetaLabel", {
+            "text": str(label), "h_um": float(label_h_um), "track": 0.2,
+            "l_text": pya.LayerInfo(*pcell.LAYER_LABEL)})
+        lb = lbl.bbox()
+        # right-aligned like the chip: right edge 5 um left of the array, bottom 1 um above
+        lx = x0 + pbb.left - 5000 - lb.width()
+        lyy = y0 + pbb.top + 1000
+        top.insert(pya.CellInstArray(lbl.cell_index(), pya.Trans(int(lx), int(lyy))))
+
+    return ly

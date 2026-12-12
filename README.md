@@ -18,12 +18,14 @@ python/design100/
   font.py                  矢量数字字体（取自参考 GDS）
   build.py                 整片构建：读 design 表 → GDS/OAS/lyp/csv/summary
   checks.py                24 项校验，状态 PASS / FAIL / SKIP
-  ui.py                    GUI：Tools 菜单五项动作，无窗口时自动降级
+  ui.py                    GUI：Tools 菜单七项动作，无窗口时自动降级
+  dialogs.py               单 patch 参数对话框（仅 GUI；无窗口返回 None）
   views.py                 标准取景框（chip / patch / detail / label）与 PNG 导出
   charts.py                统计图（参数 4 联 + 间隙直方图，matplotlib Agg）
 tech/design100.lyp         图层配色
 data/design_100_patches_1nm.csv   100 行设计表（idx, Px, Py, R，单位 nm）
 tests/smoke_build.py       无头冒烟测试（构建 + 4 项硬断言）
+tests/smoke_single.py      单 patch 构建器（9 项断言：AREF 参数/居中/标签位置）
 tests/smoke_checks.py      无头校验测试（构建 + 24 项校验）
 tests/smoke_visuals.py     无头图像测试（4 张视图 + 2 张统计图）
 tests/smoke_ui.py          GUI 模块的 no-op 测试（无窗口时不得报错）
@@ -103,6 +105,29 @@ klayout -b -r pixelated_array\tests\smoke_visuals.py
 
 取景框全部由 `Instance.dbbox()` 推导（`views.build_boxes`），改参数后不会失焦。
 
+## GUI（KLayout 内）
+
+装包（或 `klayout -j <仓库>`）后 `Tools` 菜单有 7 项：
+
+| 菜单项 | 动作 |
+|---|---|
+| `design_100: build full chip` | 构建整片并在当前视图显示 |
+| `design_100: single patch...` | 弹参数对话框（Px/Py/R/尺寸/点数/半径模式）→ 生成单阵列 |
+| `design_100: verify chip` | 24 项校验 → 状态栏 + 消息框 |
+| `design_100: show violations` | 把最近一次校验的失败几何画成 Marker |
+| `design_100: export view as PNG` | 当前视图单图 |
+| `design_100: export standard views` | 4 张标准视图 |
+| `design_100: statistics charts` | 2 张统计图 |
+
+**手工验证清单**（自动化测试覆盖不到 GUI 点击）：
+
+1. 启动 KLayout 后 `Tools` 里出现 7 项；**重启 KLayout 后不重复**（幂等）；
+2. `single patch` → 改几个参数 → 视图里出现单个阵列，编号在左上；
+3. `build full chip` → 出现 10×10 整片，`zoom_fit` 生效；
+4. `verify chip` → 消息框显示 `24 checks, 0 failed, 1 skipped`；
+5. 用 `pitch_um=45` 造一个坏片后 `show violations` → 版面上出现红色违规框；
+6. `export standard views` / `statistics charts` → `out/` 下各出现 4 / 2 张图。
+
 ## 作为 Salt 包安装（离线）
 
 1. 把整个仓库目录拷到 KLayout 的包目录：
@@ -125,7 +150,7 @@ klayout -b -r pixelated_array\tests\smoke_visuals.py
 |---|---|
 | M0 `checks.py` 移植 + 假绿灯修复（gdstk → SKIP） | **已完成**：无 gdstk 时 `24 checks, 0 failed, 1 skipped`；缺失文件 `FAIL` |
 | M1 逻辑内聚：`geometry` / `pcell` / `build` 入包 | **已完成**，冒烟测试与参考版 GDS 逐字节一致 |
-| M2 GUI 外壳：菜单（单 patch / 整片 / 校验 / 导出 PNG） | **进行中**：`ui.py` 已有 5 项动作（整片 / 校验 / 单图 / 标准视图 / 统计图）与幂等菜单；单 patch 参数对话框待做；GUI 内实操作待人工验证 |
+| M2 GUI 外壳：菜单（单 patch / 整片 / 校验 / 导出 PNG） | **已完成**：7 项动作（含单 patch 参数对话框）与幂等菜单；GUI 内点击待人工验证（清单见下） |
 | M3 可视化：Marker / 报告对话框 / 统计图 | **进行中**：统计图与标准视图完成；校验失败已带几何、菜单可高亮（`smoke_violations` 验证）；报告对话框未做 |
 | M4 打包：`salt\` 安装与卸载验证 | 未开始 |
 | M5 分发：GitHub + Salt 源 | 未开始 |

@@ -25,6 +25,7 @@ PNG_NAME = "design100_view.png"
 #: (internal action name, menu title, handler name)
 ACTIONS = (
     ("design100_build_chip", "design_100: build full chip", "_build_full_chip"),
+    ("design100_single_patch", "design_100: single patch...", "_single_patch"),
     ("design100_verify", "design_100: verify chip", "_verify_chip"),
     ("design100_show_violations", "design_100: show violations", "_show_violations"),
     ("design100_export_png", "design_100: export view as PNG", "_export_view"),
@@ -154,6 +155,30 @@ def _run_checks():
     return checks.run(gds,
                       os.path.join(package_root(), "data", "design_100_patches_1nm.csv"),
                       os.path.join(out_dir(), REPORT_NAME))
+
+
+def _single_patch():
+    """Ask for one patch's parameters and show the resulting field in the current view."""
+    mw = _main_window()
+    if mw is None:
+        return
+    try:
+        from . import dialogs                        # lazy: only needed in the GUI
+
+        params = dialogs.ask_patch_params(mw)
+        if not params:
+            _status(mw, "design_100: single patch cancelled")
+            return
+
+        layout = chip_build.build_single_patch(**params)
+        view = _view_or_new(mw)
+        if view is not None:
+            view.show_layout(layout, True)
+            view.zoom_fit()
+        _status(mw, "design_100: single patch Px=%d Py=%d R=%d, %d vertices"
+                % (params["px_nm"], params["py_nm"], params["r_nm"], params["npts"]))
+    except Exception as exc:
+        _error("design_100: single patch failed", str(exc))
 
 
 def _verify_chip():
