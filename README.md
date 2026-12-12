@@ -144,6 +144,27 @@ klayout -b -r pixelated_array\tests\smoke_visuals.py
 > 开发期不想反复拷包：用 `klayout -j <本仓库路径>` 启动，把仓库挂成 macro project，
 > 改完代码重启 KLayout 即可（KLayout 没有 Python 热重载）。
 
+### 无侵入验证包结构（不写用户目录）
+
+KLayout 支持用 `KLAYOUT_HOME` 改 home，所以可以在工作区内模拟一次安装：
+
+```powershell
+$home = 'D:\Klayout\.tmp\klhome'
+# 把仓库（不含 .git / out）拷到 $home\salt\pixelated_array
+$env:KLAYOUT_HOME = $home
+klayout -b -rm "$home\salt\pixelated_array\pymacros\design100.lym" -r check.py
+```
+
+实测结果：
+
+```
+salt paths in sys.path: ['...\.tmp\klhome\salt\pixelated_array\python']   # 包被识别
+after macro: library registered: True                                     # 宏注册了库
+pcell names: ['MetaLabel', 'MetaPillar', 'PatchArray']
+```
+
+批处理不会自动执行 autorun 宏，所以「启动时自动注册」仍需在 GUI 里确认一次。
+
 ## 状态
 
 | 里程碑（开发文档 §10） | 状态 |
@@ -152,8 +173,8 @@ klayout -b -r pixelated_array\tests\smoke_visuals.py
 | M1 逻辑内聚：`geometry` / `pcell` / `build` 入包 | **已完成**，冒烟测试与参考版 GDS 逐字节一致 |
 | M2 GUI 外壳：菜单（单 patch / 整片 / 校验 / 导出 PNG） | **已完成**：7 项动作（含单 patch 参数对话框）与幂等菜单；GUI 内点击待人工验证（清单见下） |
 | M3 可视化：Marker / 报告对话框 / 统计图 | **进行中**：统计图与标准视图完成；校验失败已带几何、菜单可高亮（`smoke_violations` 验证）；报告对话框未做 |
-| M4 打包：`salt\` 安装与卸载验证 | 未开始 |
-| M5 分发：GitHub + Salt 源 | 未开始 |
+| M4 打包：`salt\` 安装与卸载验证 | **进行中**：包结构、`sys.path` 注入、宏注册已用 `KLAYOUT_HOME` 沙箱验证；GUI 启动 autorun 与卸载残留待人工确认 |
+| M5 分发：GitHub + Salt 源 | **进行中**：开发文档已收进 `docs/DESIGN.md`，README 相对链接已修；推送 GitHub 待定远程与凭据 |
 
 ## 许可
 
