@@ -11,4 +11,6 @@ distribution.
 """
 __version__ = "0.1.0"
 
-from . import geometry, font, pcell, build, checks, ui      # noqa: F401  (re-exported)
+from . import geometry, font, pcell, build, checks, ui, views   # noqa: F401  (re-exported)
+# NOTE: ``charts`` is deliberately not imported here - it pulls in matplotlib and the
+# KLayout autorun macro should stay light.  Import it explicitly where needed.

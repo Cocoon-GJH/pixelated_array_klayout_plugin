@@ -15,6 +15,7 @@ import pya
 
 from . import build as chip_build
 from . import checks
+from . import views
 
 MENU = "tools_menu"
 GDS_NAME = "design_100_10x10_pcell.gds"
@@ -26,6 +27,8 @@ ACTIONS = (
     ("design100_build_chip", "design_100: build full chip", "_build_full_chip"),
     ("design100_verify", "design_100: verify chip", "_verify_chip"),
     ("design100_export_png", "design_100: export view as PNG", "_export_view"),
+    ("design100_export_views", "design_100: export standard views", "_export_views"),
+    ("design100_statistics", "design_100: statistics charts", "_statistics"),
 )
 
 
@@ -174,3 +177,35 @@ def _export_view():
         _status(mw, "design_100: wrote " + path)
     except Exception as exc:
         _error("design_100: export failed", str(exc))
+
+
+def _export_views():
+    """Export the standard set of views (chip / patch / detail / label)."""
+    mw = _main_window()
+    if mw is None:
+        return
+    try:
+        view = mw.current_view()
+        if view is None:
+            _status(mw, "design_100: no view to export")
+            return
+        written = views.export_all(view, out_dir(), prefix="view")
+        _status(mw, "design_100: wrote %d images to %s" % (len(written), out_dir()))
+    except Exception as exc:
+        _error("design_100: view export failed", str(exc))
+
+
+def _statistics():
+    """Draw the parameter / gap charts (matplotlib is imported lazily)."""
+    mw = _main_window()
+    if mw is None:
+        return
+    try:
+        from . import charts                       # lazy: keeps KLayout startup light
+
+        csv_path = os.path.join(package_root(), "data", "design_100_patches_1nm.csv")
+        figs = (charts.parameter_figure(csv_path, os.path.join(out_dir(), "chart_parameters.png")),
+                charts.gap_histogram(csv_path, os.path.join(out_dir(), "chart_gaps.png")))
+        _status(mw, "design_100: wrote %d charts to %s" % (len(figs), out_dir()))
+    except Exception as exc:
+        _error("design_100: statistics failed", str(exc))

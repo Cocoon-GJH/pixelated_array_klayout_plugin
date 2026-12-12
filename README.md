@@ -18,11 +18,15 @@ python/design100/
   font.py                  矢量数字字体（取自参考 GDS）
   build.py                 整片构建：读 design 表 → GDS/OAS/lyp/csv/summary
   checks.py                24 项校验，状态 PASS / FAIL / SKIP
-  ui.py                    GUI：Tools 菜单三项（构建 / 校验 / 导出 PNG），无窗口时自动降级
+  ui.py                    GUI：Tools 菜单五项动作，无窗口时自动降级
+  views.py                 标准取景框（chip / patch / detail / label）与 PNG 导出
+  charts.py                统计图（参数 4 联 + 间隙直方图，matplotlib Agg）
 tech/design100.lyp         图层配色
 data/design_100_patches_1nm.csv   100 行设计表（idx, Px, Py, R，单位 nm）
 tests/smoke_build.py       无头冒烟测试（构建 + 4 项硬断言）
 tests/smoke_checks.py      无头校验测试（构建 + 24 项校验）
+tests/smoke_visuals.py     无头图像测试（4 张视图 + 2 张统计图）
+tests/smoke_ui.py          GUI 模块的 no-op 测试（无窗口时不得报错）
 ```
 
 ## 冒烟测试
@@ -70,6 +74,25 @@ rep = checks.run("out/design_100_10x10_pcell.gds", "data/design_100_patches_1nm.
 rep["ok"], len(rep["failed"]), len(rep["skipped"])
 ```
 
+## 图像（一次一张）
+
+```powershell
+klayout -b -r pixelated_array\tests\smoke_visuals.py
+```
+
+产出 6 张图到 `out/`：
+
+| 文件 | 内容 | 尺寸 |
+|---|---|---|
+| `view_chip.png` | 全片（2×2 mm、10×10 阵列、编号、方块） | 1600×1600 |
+| `view_patch.png` | 单个阵列左上角 + 编号 | 1200×640 |
+| `view_detail.png` | 若干 12 边柱 | 1200×1200 |
+| `view_label.png` | 两位编号（像素级） | 1350×900 |
+| `chart_parameters.png` | Px / Py / R / 填充比 4 联图 | 1430×1170 |
+| `chart_gaps.png` | 间隙分布（200 个值，标称 50 µm） | 1170×780 |
+
+取景框全部由 `Instance.dbbox()` 推导（`views.build_boxes`），改参数后不会失焦。
+
 ## 作为 Salt 包安装（离线）
 
 1. 把整个仓库目录拷到 KLayout 的包目录：
@@ -92,8 +115,8 @@ rep["ok"], len(rep["failed"]), len(rep["skipped"])
 |---|---|
 | M0 `checks.py` 移植 + 假绿灯修复（gdstk → SKIP） | **已完成**：无 gdstk 时 `24 checks, 0 failed, 1 skipped`；缺失文件 `FAIL` |
 | M1 逻辑内聚：`geometry` / `pcell` / `build` 入包 | **已完成**，冒烟测试与参考版 GDS 逐字节一致 |
-| M2 GUI 外壳：菜单（单 patch / 整片 / 校验 / 导出 PNG） | **进行中**：`ui.py` 已实现「整片 / 校验 / 导出 PNG」三项与幂等菜单；单 patch 参数对话框待做；GUI 内实操作待人工验证 |
-| M3 可视化：Marker / 报告对话框 / 统计图 | 未开始 |
+| M2 GUI 外壳：菜单（单 patch / 整片 / 校验 / 导出 PNG） | **进行中**：`ui.py` 已有 5 项动作（整片 / 校验 / 单图 / 标准视图 / 统计图）与幂等菜单；单 patch 参数对话框待做；GUI 内实操作待人工验证 |
+| M3 可视化：Marker / 报告对话框 / 统计图 | **进行中**：标准视图与 2 张统计图已完成（`smoke_visuals` 无头验证）；Marker 高亮与报告对话框未做 |
 | M4 打包：`salt\` 安装与卸载验证 | 未开始 |
 | M5 分发：GitHub + Salt 源 | 未开始 |
 
