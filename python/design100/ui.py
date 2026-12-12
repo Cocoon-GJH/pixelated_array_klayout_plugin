@@ -191,7 +191,10 @@ def _verify_chip():
         text = "%d checks, %d failed, %d skipped" % (
             _last_report["total"], len(_last_report["failed"]), len(_last_report["skipped"]))
         _status(mw, "design_100: " + text)
-        _info("design_100 verification", text)
+
+        from . import dialogs                    # lazy: GUI-only helper
+        if not dialogs.show_report(_last_report, mw):
+            _info("design_100 verification", text)
     except Exception as exc:
         _error("design_100: verification failed", str(exc))
 

@@ -78,6 +78,19 @@ def summary(report_path=None):
                 failed=failed, skipped=skipped, markers=markers, ok=not failed)
 
 
+def format_report(report):
+    """Plain-text rendering of a report: one line per check plus the summary line.
+
+    Kept free of Qt so it can be used by the dialog, by the console and by tests.
+    """
+    lines = ["%-4s  %-56s %s" % (status, name, detail)
+             for status, name, detail in report["results"]]
+    lines.append("")
+    lines.append("%d checks, %d failed, %d skipped"
+                 % (report["total"], len(report["failed"]), len(report["skipped"])))
+    return "\n".join(lines)
+
+
 def canon(pts):
     """Polygon point list in a rotation/reversal independent canonical form."""
     pts = [tuple(p) for p in pts]

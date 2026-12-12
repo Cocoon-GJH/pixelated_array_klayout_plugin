@@ -1,0 +1,7 @@
+# Keep the repository text LF regardless of the platform that checks it out.
+* text=auto eol=lf
+
+*.png binary
+*.gds binary
+*.oas binary
+*.pdf binary

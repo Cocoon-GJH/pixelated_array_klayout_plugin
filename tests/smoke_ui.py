@@ -34,8 +34,11 @@ def main():
     from design100 import dialogs
     no_dialog = dialogs.ask_patch_params() is None
     print("dialog no-op       :", no_dialog)
-    if not no_dialog:
-        print("FAIL: the parameter dialog must not open without a main window")
+    empty_report = dict(results=[], total=0, failed=[], skipped=[], markers=[])
+    no_report = dialogs.show_report(empty_report) is False
+    print("report dialog no-op:", no_report)
+    if not (no_dialog and no_report):
+        print("FAIL: dialogs must not open without a main window")
         return 1
     return 0
 

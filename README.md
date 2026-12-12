@@ -30,9 +30,17 @@ tests/smoke_checks.py      无头校验测试（构建 + 24 项校验）
 tests/smoke_visuals.py     无头图像测试（4 张视图 + 2 张统计图）
 tests/smoke_ui.py          GUI 模块的 no-op 测试（无窗口时不得报错）
 tests/smoke_violations.py  失败必须带几何：坏片（pitch 45 µm）应产生 marker
+tests/run_all.ps1          一次跑完以上 6 个无头测试
 ```
 
 ## 冒烟测试
+
+```powershell
+# 一次跑完 6 个无头测试（KLayout 批处理 + offscreen Qt）
+powershell -ExecutionPolicy Bypass -File pixelated_array\tests\run_all.ps1
+```
+
+或逐个跑：
 
 ```powershell
 # 用 KLayout 应用跑（PCell 由它求值）
@@ -172,7 +180,7 @@ pcell names: ['MetaLabel', 'MetaPillar', 'PatchArray']
 | M0 `checks.py` 移植 + 假绿灯修复（gdstk → SKIP） | **已完成**：无 gdstk 时 `24 checks, 0 failed, 1 skipped`；缺失文件 `FAIL` |
 | M1 逻辑内聚：`geometry` / `pcell` / `build` 入包 | **已完成**，冒烟测试与参考版 GDS 逐字节一致 |
 | M2 GUI 外壳：菜单（单 patch / 整片 / 校验 / 导出 PNG） | **已完成**：7 项动作（含单 patch 参数对话框）与幂等菜单；GUI 内点击待人工验证（清单见下） |
-| M3 可视化：Marker / 报告对话框 / 统计图 | **进行中**：统计图与标准视图完成；校验失败已带几何、菜单可高亮（`smoke_violations` 验证）；报告对话框未做 |
+| M3 可视化：Marker / 报告对话框 / 统计图 | **已完成**：统计图 + 标准视图 + 失败几何 Marker + 校验报告对话框（`checks.format_report` 纯函数可测） |
 | M4 打包：`salt\` 安装与卸载验证 | **进行中**：包结构、`sys.path` 注入、宏注册已用 `KLAYOUT_HOME` 沙箱验证；GUI 启动 autorun 与卸载残留待人工确认 |
 | M5 分发：GitHub + Salt 源 | **进行中**：开发文档已收进 `docs/DESIGN.md`，README 相对链接已修；推送 GitHub 待定远程与凭据 |
 

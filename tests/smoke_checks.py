@@ -29,11 +29,16 @@ def main():
         chip_build.build(cfg)
 
     rep = checks.run(gds, csv, os.path.join(out_dir, "verify_report.txt"))
-    print("\nsummary: total=%d passed=%d failed=%d skipped=%d ok=%s"
+    text = checks.format_report(rep)
+    summary_line = "%d checks, %d failed, %d skipped" % (
+        rep["total"], len(rep["failed"]), len(rep["skipped"]))
+    print("\nreport text: %d lines, summary line present=%s"
+          % (len(text.splitlines()), summary_line in text))
+    print("summary: total=%d passed=%d failed=%d skipped=%d ok=%s"
           % (rep["total"],
              rep["total"] - len(rep["failed"]) - len(rep["skipped"]),
              len(rep["failed"]), len(rep["skipped"]), rep["ok"]))
-    return 0 if rep["ok"] else 1
+    return 0 if (rep["ok"] and summary_line in text) else 1
 
 
 if __name__ == "__main__":
