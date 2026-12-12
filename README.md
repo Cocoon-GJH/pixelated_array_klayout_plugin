@@ -4,8 +4,8 @@ KLayout PCell 库 + 整片构建器，用于 `design_100` 像素化阵列 EBL �
 10 × 10 个阵列（每个阵列是一片 12 边柱的规则阵列 AREF），两位编号、一个对准方块、
 2 × 2 mm die 边框，输出 GDS/OASIS。
 
-本仓库按 [../docs/design100_klayout_plugin_plan.md](../docs/design100_klayout_plugin_plan.md)（方案 C）
-组织，最终形态是一个 **KLayout Salt 包**：装进 KLayout 后在 GUI 里提供 PCell 库与菜单。
+本仓库按 [docs/DESIGN.md](docs/DESIGN.md)（方案 C 开发文档，仓库外 `../../docs/design100_klayout_plugin_plan.md`
+的镜像）组织，最终形态是一个 **KLayout Salt 包**：装进 KLayout 后在 GUI 里提供 PCell 库与菜单。
 
 ## 结构
 
