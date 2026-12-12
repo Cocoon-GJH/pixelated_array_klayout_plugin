@@ -28,13 +28,28 @@ TOL = 1                    # nm
 PASS, FAIL, SKIP = "PASS", "FAIL", "SKIP"
 
 _results = []
+_geometry = {}          # check name -> list of (x0, y0, x1, y1) boxes in micron units
 
 
-def check(name, ok, detail=""):
+def check(name, ok, detail="", geom=None):
     status = PASS if ok else FAIL
     _results.append((status, name, detail))
+    if geom:
+        _geometry[name] = [tuple(float(v) for v in box) for box in geom]
     print("%s  %-58s %s" % (status, name, detail))
     return bool(ok)
+
+
+def _um(box):
+    """KLayout Box in database units -> (x0, y0, x1, y1) in micron (Marker units)."""
+    return (box.left / 1000.0, box.bottom / 1000.0,
+            box.right / 1000.0, box.top / 1000.0)
+
+
+def _intersect(a, b):
+    """Intersection of two KLayout Box objects (returns an empty box if disjoint)."""
+    return pya.Box(max(a.left, b.left), max(a.bottom, b.bottom),
+                   min(a.right, b.right), min(a.top, b.top))
 
 
 def skip(name, detail=""):
@@ -46,6 +61,10 @@ def summary(report_path=None):
     """Print the totals, optionally write them, and return a summary dict."""
     failed = [r for r in _results if r[0] == FAIL]
     skipped = [r for r in _results if r[0] == SKIP]
+    # geometry is only useful for failures; a passing check has nothing to point at
+    markers = [dict(name=name, detail=detail, geom=_geometry[name])
+               for status, name, detail in _results
+               if status == FAIL and name in _geometry]
     line = "%d checks, %d failed, %d skipped" % (len(_results), len(failed), len(skipped))
     print("\n" + line)
 
@@ -56,7 +75,7 @@ def summary(report_path=None):
             fp.write("\n" + line + "\n")
 
     return dict(results=list(_results), total=len(_results),
-                failed=failed, skipped=skipped, ok=not failed)
+                failed=failed, skipped=skipped, markers=markers, ok=not failed)
 
 
 def canon(pts):
@@ -87,6 +106,7 @@ def read_input_table(path):
 def run(gds, csv_path, report_path=None):
     """Re-read `gds`, run every check and return the summary dict from `summary()`."""
     _results.clear()
+    _geometry.clear()
     table = read_input_table(csv_path)
 
     ly = pya.Layout()
@@ -198,17 +218,29 @@ def run(gds, csv_path, report_path=None):
             gaps.append(g)
             if not (PITCH_NM - FIELD_NM - 2000 <= g <= PITCH_NM - FIELD_NM + 2000):
                 bad.append((idx, idx + GRID, g))
+    bad_geom = []
+    for i, j, _g in bad:
+        a, b = boxes[i], boxes[j]
+        if j == i + 1:                         # horizontal neighbours
+            bad_geom.append(_um(pya.Box(min(a.right, b.left), min(a.bottom, b.bottom),
+                                        max(a.right, b.left), max(a.top, b.top))))
+        else:                                  # vertical neighbours (j == i + GRID)
+            bad_geom.append(_um(pya.Box(min(a.left, b.left), min(a.top, b.bottom),
+                                        max(a.right, b.right), max(a.bottom, b.top))))
     check("gap between neighbouring arrays = 50 um +/- 2 um", not bad,
           "min %.3f um, max %.3f um, mean %.3f um"
-          % (min(gaps) / 1000.0, max(gaps) / 1000.0, sum(gaps) / len(gaps) / 1000.0))
+          % (min(gaps) / 1000.0, max(gaps) / 1000.0, sum(gaps) / len(gaps) / 1000.0),
+          geom=bad_geom)
 
     keys = sorted(boxes)
-    overlapping = 0
+    overlap_pairs = []
     for i, k in enumerate(keys):
         for m in keys[i + 1:]:
             if boxes[k].overlaps(boxes[m]):
-                overlapping += 1
-    check("no two arrays overlap", overlapping == 0, "%d overlapping pairs" % overlapping)
+                overlap_pairs.append((k, m, _intersect(boxes[k], boxes[m])))
+    check("no two arrays overlap", not overlap_pairs,
+          "%d overlapping pairs" % len(overlap_pairs),
+          geom=[_um(iv) for _k, _m, iv in overlap_pairs])
 
     area = sum(float(boxes[k].width()) * boxes[k].height() for k in keys)
     tiling = float(GRID * PITCH_NM) * float(GRID * PITCH_NM)     # 1 x 1 mm array matrix
@@ -232,9 +264,15 @@ def run(gds, csv_path, report_path=None):
     check("label cells contain the two digits of their id ('00'...'99')",
           len(bad_lbl) == 0, "%d wrong" % len(bad_lbl))
 
-    lbl_bad = [i.cell.name for i in label_insts
-               if any(i.bbox().overlaps(boxes[k]) for k in boxes)]
-    check("labels do not overlap any pillar array", not lbl_bad, "%d overlapping" % len(lbl_bad))
+    lbl_bad, lbl_bad_geom = [], []
+    for inst in label_insts:
+        for k in boxes:
+            if inst.bbox().overlaps(boxes[k]):
+                lbl_bad.append(inst.cell.name)
+                lbl_bad_geom.append(_um(_intersect(inst.bbox(), boxes[k])))
+                break
+    check("labels do not overlap any pillar array", not lbl_bad, "%d overlapping" % len(lbl_bad),
+          geom=lbl_bad_geom)
 
     pos_bad = []
     for inst in label_insts:
@@ -252,7 +290,8 @@ def run(gds, csv_path, report_path=None):
     lbl_out = [i.cell.name for i in label_insts
                if i.bbox().left < bb.left or i.bbox().right > bb.right or
                i.bbox().bottom < bb.bottom or i.bbox().top > bb.top]
-    check("labels inside the chip outline", not lbl_out, "%d outside" % len(lbl_out))
+    check("labels inside the chip outline", not lbl_out, "%d outside" % len(lbl_out),
+          geom=[_um(i.bbox()) for i in label_insts if i.cell.name in lbl_out])
 
     # ---------------- marks --------------------------------------------------------
     mark_shapes = []
@@ -268,9 +307,12 @@ def run(gds, csv_path, report_path=None):
 
     want_marks = [(float(grid_nm(-1, -1)[0]), float(grid_nm(-1, -1)[1]))]
     got_marks = sorted(((b.left + b.right) / 2.0, (b.bottom + b.top) / 2.0) for b in big)
+    expected_mark = pya.Box(int(want_marks[0][0]) - 25000, int(want_marks[0][1]) - 25000,
+                            int(want_marks[0][0]) + 25000, int(want_marks[0][1]) + 25000)
     check("one 50 um fiducial in the virtual patch slot (-1,-1) = (-550,+550) um",
           len(big) == 1 and got_marks == want_marks,
-          "at " + ", ".join("(%d,%d)um" % (x / 1000, y / 1000) for x, y in got_marks))
+          "at " + ", ".join("(%d,%d)um" % (x / 1000, y / 1000) for x, y in got_marks),
+          geom=[_um(expected_mark)] + [_um(b) for b in big])
     check("no fiducial overlaps a pillar array",
           not any(b.overlaps(bx) for b in big + small for bx in boxes.values()),
           "%d+%d shapes checked" % (len(big), len(small)))

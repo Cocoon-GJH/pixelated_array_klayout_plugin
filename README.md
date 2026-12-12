@@ -27,6 +27,7 @@ tests/smoke_build.py       无头冒烟测试（构建 + 4 项硬断言）
 tests/smoke_checks.py      无头校验测试（构建 + 24 项校验）
 tests/smoke_visuals.py     无头图像测试（4 张视图 + 2 张统计图）
 tests/smoke_ui.py          GUI 模块的 no-op 测试（无窗口时不得报错）
+tests/smoke_violations.py  失败必须带几何：坏片（pitch 45 µm）应产生 marker
 ```
 
 ## 冒烟测试
@@ -67,6 +68,15 @@ B: 24 checks, 0 failed, 0 skipped
 
 `SKIP` 是刻意设计的：旧脚本在没装 gdstk 时会打印 `PASS`，产生「全绿」的假象。
 现在缺依赖一律 `SKIP`；文件读不开则直接 `FAIL` 并停止后续检查。
+
+失败项还会带上**几何**，供 GUI 用 Marker 高亮：
+
+```python
+rep["markers"]     # [{"name": ..., "detail": ..., "geom": [(x0, y0, x1, y1), ...]}]
+```
+
+目前会输出几何的检查：间隙越界、阵列重叠、标签压阵列、标签出边框、对准标记位置。
+在 KLayout 里点 `Tools ▸ design_100: show violations` 即把它们画在版面上。
 
 ```python
 from design100 import checks
@@ -116,7 +126,7 @@ klayout -b -r pixelated_array\tests\smoke_visuals.py
 | M0 `checks.py` 移植 + 假绿灯修复（gdstk → SKIP） | **已完成**：无 gdstk 时 `24 checks, 0 failed, 1 skipped`；缺失文件 `FAIL` |
 | M1 逻辑内聚：`geometry` / `pcell` / `build` 入包 | **已完成**，冒烟测试与参考版 GDS 逐字节一致 |
 | M2 GUI 外壳：菜单（单 patch / 整片 / 校验 / 导出 PNG） | **进行中**：`ui.py` 已有 5 项动作（整片 / 校验 / 单图 / 标准视图 / 统计图）与幂等菜单；单 patch 参数对话框待做；GUI 内实操作待人工验证 |
-| M3 可视化：Marker / 报告对话框 / 统计图 | **进行中**：标准视图与 2 张统计图已完成（`smoke_visuals` 无头验证）；Marker 高亮与报告对话框未做 |
+| M3 可视化：Marker / 报告对话框 / 统计图 | **进行中**：统计图与标准视图完成；校验失败已带几何、菜单可高亮（`smoke_violations` 验证）；报告对话框未做 |
 | M4 打包：`salt\` 安装与卸载验证 | 未开始 |
 | M5 分发：GitHub + Salt 源 | 未开始 |
 

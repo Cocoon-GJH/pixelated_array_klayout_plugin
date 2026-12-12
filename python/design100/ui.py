@@ -26,10 +26,14 @@ PNG_NAME = "design100_view.png"
 ACTIONS = (
     ("design100_build_chip", "design_100: build full chip", "_build_full_chip"),
     ("design100_verify", "design_100: verify chip", "_verify_chip"),
+    ("design100_show_violations", "design_100: show violations", "_show_violations"),
     ("design100_export_png", "design_100: export view as PNG", "_export_view"),
     ("design100_export_views", "design_100: export standard views", "_export_views"),
     ("design100_statistics", "design_100: statistics charts", "_statistics"),
 )
+
+#: report of the most recent verification, used by the "show violations" action
+_last_report = None
 
 
 # --------------------------------------------------------------------------- helpers
@@ -140,27 +144,66 @@ def _build_full_chip():
         _error("design_100: build failed", str(exc))
 
 
+def _run_checks():
+    """Verify the chip in ``out/`` (building it first if needed); returns the report."""
+    gds = os.path.join(out_dir(), GDS_NAME)
+    if not os.path.exists(gds):
+        cfg = dict(chip_build.CFG)
+        cfg["out_dir"] = out_dir()
+        chip_build.build(cfg)
+    return checks.run(gds,
+                      os.path.join(package_root(), "data", "design_100_patches_1nm.csv"),
+                      os.path.join(out_dir(), REPORT_NAME))
+
+
 def _verify_chip():
+    global _last_report
     mw = _main_window()
     if mw is None:
         return
     try:
-        gds = os.path.join(out_dir(), GDS_NAME)
-        if not os.path.exists(gds):
-            cfg = dict(chip_build.CFG)
-            cfg["out_dir"] = out_dir()
-            chip_build.build(cfg)
-
-        report = checks.run(gds,
-                            os.path.join(package_root(), "data",
-                                         "design_100_patches_1nm.csv"),
-                            os.path.join(out_dir(), REPORT_NAME))
+        _last_report = _run_checks()
         text = "%d checks, %d failed, %d skipped" % (
-            report["total"], len(report["failed"]), len(report["skipped"]))
+            _last_report["total"], len(_last_report["failed"]), len(_last_report["skipped"]))
         _status(mw, "design_100: " + text)
         _info("design_100 verification", text)
     except Exception as exc:
         _error("design_100: verification failed", str(exc))
+
+
+def _show_violations():
+    """Draw the geometry of the last verification's failures as view markers."""
+    global _last_report
+    mw = _main_window()
+    if mw is None:
+        return
+    try:
+        view = mw.current_view()
+        if view is None:
+            _status(mw, "design_100: no view to annotate")
+            return
+
+        if _last_report is None:
+            _last_report = _run_checks()
+
+        view.clear_markers()
+        count = 0
+        for item in _last_report["markers"]:
+            for box in item["geom"]:
+                marker = pya.Marker()
+                marker.set_box(pya.DBox(float(box[0]), float(box[1]),
+                                        float(box[2]), float(box[3])))
+                view.add_marker(marker)
+                count += 1
+
+        if count == 0:
+            _status(mw, "design_100: no violations to show")
+        else:
+            view.zoom_fit()
+            _status(mw, "design_100: %d violation marker(s) for %d check(s)"
+                    % (count, len(_last_report["markers"])))
+    except Exception as exc:
+        _error("design_100: marker display failed", str(exc))
 
 
 def _export_view():

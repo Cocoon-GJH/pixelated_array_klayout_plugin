@@ -26,8 +26,8 @@ def main():
         return 1
 
     # every handler must return quietly when there is no GUI
-    for handler in (ui._build_full_chip, ui._verify_chip, ui._export_view,
-                    ui._export_views, ui._statistics):
+    for handler in (ui._build_full_chip, ui._verify_chip, ui._show_violations,
+                    ui._export_view, ui._export_views, ui._statistics):
         handler()
     print("handlers no-op     : OK")
     return 0
