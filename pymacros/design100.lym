@@ -21,6 +21,8 @@ so the package is picked up as a macro project.</doc>
  <menu-path/>
  <interpreter>python</interpreter>
  <text>import design100.pcell as _pc
+import design100.ui as _ui
 _pc.install_library_once()
+_ui.install_menu_once()
 </text>
 </klayout-macro>

@@ -1,0 +1,176 @@
+"""GUI integration for the KLayout application: menu entries and their actions.
+
+The autorun macro calls :func:`install_menu_once`.  Every entry point degrades to a
+no-op when there is no main window (``klayout -b`` / plain Python), so the package keeps
+working headless and is safe to import anywhere.
+
+Menu layout note: the entries are currently added flat to ``Tools`` with a
+``design_100:`` prefix.  A real sub-menu (``Tools > design_100 > ...``) needs
+``AbstractMenu.insert_menu`` whose path syntax is still unverified on 0.29.4 (see the
+development plan, section 12), so this is the conservative version.
+"""
+import os
+
+import pya
+
+from . import build as chip_build
+from . import checks
+
+MENU = "tools_menu"
+GDS_NAME = "design_100_10x10_pcell.gds"
+REPORT_NAME = "verify_report.txt"
+PNG_NAME = "design100_view.png"
+
+#: (internal action name, menu title, handler name)
+ACTIONS = (
+    ("design100_build_chip", "design_100: build full chip", "_build_full_chip"),
+    ("design100_verify", "design_100: verify chip", "_verify_chip"),
+    ("design100_export_png", "design_100: export view as PNG", "_export_view"),
+)
+
+
+# --------------------------------------------------------------------------- helpers
+def package_root():
+    """<package>/python/design100/ui.py -> <package>"""
+    return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def out_dir():
+    path = os.path.join(package_root(), "out")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def _main_window():
+    try:
+        return pya.Application.instance().main_window()
+    except Exception:                    # not running inside the GUI
+        return None
+
+
+def _connect(action, callback):
+    """KLayout events are connected by assignment; keep a fallback for older APIs."""
+    try:
+        action.on_triggered = callback
+        return True
+    except Exception:
+        pass
+    try:
+        action.on_triggered(callback)
+        return True
+    except Exception:
+        return False
+
+
+def _status(mw, text, timeout=5000):
+    try:
+        mw.statusBar().showMessage(text, timeout)
+    except Exception:
+        print(text)
+
+
+def _info(title, text):
+    try:
+        pya.QMessageBox.information(None, title, text)
+    except Exception:
+        print("%s: %s" % (title, text))
+
+
+def _error(title, text):
+    try:
+        pya.QMessageBox.critical(None, title, text)
+    except Exception:
+        print("ERROR %s: %s" % (title, text))
+
+
+def _view_or_new(mw):
+    """Current view, or a fresh empty one (a brand-new KLayout session has none)."""
+    view = mw.current_view()
+    if view is not None:
+        return view
+    try:
+        mw.create_layout(0)
+    except Exception:
+        return None
+    return mw.current_view()
+
+
+# --------------------------------------------------------------------------- menu
+def install_menu_once():
+    """Add the ``Tools`` entries if missing.  Returns True when something was added."""
+    mw = _main_window()
+    if mw is None:
+        return False
+
+    menu = mw.menu()
+    added = False
+    for name, title, handler in ACTIONS:
+        path = "%s.%s" % (MENU, name)
+        if menu.action(path) is not None:        # already installed
+            continue
+        action = pya.Action()
+        action.title = title
+        _connect(action, globals()[handler])
+        menu.insert_item(MENU + ".end", name, action)
+        added = True
+    return added
+
+
+# --------------------------------------------------------------------------- actions
+def _build_full_chip():
+    mw = _main_window()
+    if mw is None:
+        return
+    try:
+        cfg = dict(chip_build.CFG)
+        cfg["out_dir"] = out_dir()
+        layout, _table, summary = chip_build.build(cfg)
+
+        view = _view_or_new(mw)
+        if view is not None:
+            view.show_layout(layout, True)
+            view.zoom_fit()
+
+        _status(mw, "design_100: %d patches, %d pillars, GDS %d B"
+                % (summary["patches"], summary["pillars_total"], summary["gds_bytes"]))
+    except Exception as exc:
+        _error("design_100: build failed", str(exc))
+
+
+def _verify_chip():
+    mw = _main_window()
+    if mw is None:
+        return
+    try:
+        gds = os.path.join(out_dir(), GDS_NAME)
+        if not os.path.exists(gds):
+            cfg = dict(chip_build.CFG)
+            cfg["out_dir"] = out_dir()
+            chip_build.build(cfg)
+
+        report = checks.run(gds,
+                            os.path.join(package_root(), "data",
+                                         "design_100_patches_1nm.csv"),
+                            os.path.join(out_dir(), REPORT_NAME))
+        text = "%d checks, %d failed, %d skipped" % (
+            report["total"], len(report["failed"]), len(report["skipped"]))
+        _status(mw, "design_100: " + text)
+        _info("design_100 verification", text)
+    except Exception as exc:
+        _error("design_100: verification failed", str(exc))
+
+
+def _export_view():
+    mw = _main_window()
+    if mw is None:
+        return
+    try:
+        view = mw.current_view()
+        if view is None:
+            _status(mw, "design_100: no view to export")
+            return
+        path = os.path.join(out_dir(), PNG_NAME)
+        view.save_image(path, 1600, 1600)
+        _status(mw, "design_100: wrote " + path)
+    except Exception as exc:
+        _error("design_100: export failed", str(exc))

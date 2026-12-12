@@ -18,6 +18,7 @@ python/design100/
   font.py                  矢量数字字体（取自参考 GDS）
   build.py                 整片构建：读 design 表 → GDS/OAS/lyp/csv/summary
   checks.py                24 项校验，状态 PASS / FAIL / SKIP
+  ui.py                    GUI：Tools 菜单三项（构建 / 校验 / 导出 PNG），无窗口时自动降级
 tech/design100.lyp         图层配色
 data/design_100_patches_1nm.csv   100 行设计表（idx, Px, Py, R，单位 nm）
 tests/smoke_build.py       无头冒烟测试（构建 + 4 项硬断言）
@@ -91,7 +92,7 @@ rep["ok"], len(rep["failed"]), len(rep["skipped"])
 |---|---|
 | M0 `checks.py` 移植 + 假绿灯修复（gdstk → SKIP） | **已完成**：无 gdstk 时 `24 checks, 0 failed, 1 skipped`；缺失文件 `FAIL` |
 | M1 逻辑内聚：`geometry` / `pcell` / `build` 入包 | **已完成**，冒烟测试与参考版 GDS 逐字节一致 |
-| M2 GUI 外壳：菜单（单 patch / 整片 / 校验 / 导出 PNG） | 未开始 |
+| M2 GUI 外壳：菜单（单 patch / 整片 / 校验 / 导出 PNG） | **进行中**：`ui.py` 已实现「整片 / 校验 / 导出 PNG」三项与幂等菜单；单 patch 参数对话框待做；GUI 内实操作待人工验证 |
 | M3 可视化：Marker / 报告对话框 / 统计图 | 未开始 |
 | M4 打包：`salt\` 安装与卸载验证 | 未开始 |
 | M5 分发：GitHub + Salt 源 | 未开始 |
