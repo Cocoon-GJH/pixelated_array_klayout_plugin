@@ -29,14 +29,15 @@ tests/smoke_single.py      单 patch 构建器（9 项断言：AREF 参数/居�
 tests/smoke_checks.py      无头校验测试（构建 + 24 项校验）
 tests/smoke_visuals.py     无头图像测试（4 张视图 + 2 张统计图）
 tests/smoke_ui.py          GUI 模块的 no-op 测试（无窗口时不得报错）
+tests/smoke_geometry.py    纯几何单测（12 边柱三种半径模式、柱数规则、编号尺寸，13 项）
 tests/smoke_violations.py  失败必须带几何：坏片（pitch 45 µm）应产生 marker
-tests/run_all.ps1          一次跑完以上 6 个无头测试
+tests/run_all.ps1          一次跑完以上 7 个无头测试
 ```
 
 ## 冒烟测试
 
 ```powershell
-# 一次跑完 6 个无头测试（KLayout 批处理 + offscreen Qt）
+# 一次跑完 7 个无头测试（KLayout 批处理 + offscreen Qt）
 powershell -ExecutionPolicy Bypass -File pixelated_array\tests\run_all.ps1
 ```
 
@@ -151,6 +152,12 @@ klayout -b -r pixelated_array\tests\smoke_visuals.py
 
 > 开发期不想反复拷包：用 `klayout -j <本仓库路径>` 启动，把仓库挂成 macro project，
 > 改完代码重启 KLayout 即可（KLayout 没有 Python 热重载）。
+
+### 仓库自包含性
+
+仓库只跟踪源码：`out/`、`__pycache__/` 都在 `.gitignore` 里。已实测把 **27 个被跟踪文件**
+导出到一个空目录（等价于干净 clone），在那里跑 `tests\run_all.ps1` → **7 tests, 0 failed**；
+再把该目录作为 Salt 包挂到 `KLAYOUT_HOME\salt\` 下，`Design100PCells` 三个 PCell 正常注册。
 
 ### 无侵入验证包结构（不写用户目录）
 
