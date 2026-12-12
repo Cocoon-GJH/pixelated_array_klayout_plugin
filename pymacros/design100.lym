@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<klayout-macro>
+ <description>pixelated_array: register the Design100PCells library</description>
+ <version>0.1.0</version>
+ <category>python</category>
+ <prolog/>
+ <epilog/>
+ <doc>Registers the PCell library of the pixelated_array package when KLayout starts.
+
+The package python/ directory is added to sys.path by KLayout for an installed Salt
+package.  While developing without installing, start KLayout with
+
+    klayout -j D:\Klayout\pixelated_array
+
+so the package is picked up as a macro project.</doc>
+ <autorun>true</autorun>
+ <autorun-early>false</autorun-early>
+ <shortcut/>
+ <show-in-menu>false</show-in-menu>
+ <group>pixelated_array.lym</group>
+ <menu-path/>
+ <interpreter>python</interpreter>
+ <text>import design100.pcell as _pc
+_pc.install_library_once()
+</text>
+</klayout-macro>

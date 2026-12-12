@@ -1,0 +1,19 @@
+# Generated output and local runtime state
+out/
+*.gds
+*.oas
+*.lyrdb
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+
+# Scratch
+.tmp/

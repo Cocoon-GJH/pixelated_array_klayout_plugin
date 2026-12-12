@@ -1,0 +1,15 @@
+<salt-grain>
+ <name>pixelated_array</name>
+ <version>0.1.0</version>
+ <api-version>0.29</api-version>
+ <title>Pixelated array chip builder (design_100)</title>
+ <doc>KLayout PCell library and chip builder for the design_100 EBL test chip:
+10 x 10 arrays of sub-wavelength pillars, two-digit ids, one alignment square and a
+2 x 2 mm die outline, written as GDS/OASIS with AREF instances.</doc>
+ <doc-url>https://github.com/OWNER/pixelated_array</doc-url>
+ <url>git+https://github.com/OWNER/pixelated_array.git</url>
+ <license>MIT</license>
+ <author>pixelated_array contributors</author>
+ <author-contact>https://github.com/OWNER/pixelated_array/issues</author-contact>
+ <hidden>false</hidden>
+</salt-grain>
