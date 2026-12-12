@@ -11,4 +11,4 @@ distribution.
 """
 __version__ = "0.1.0"
 
-from . import geometry, font, pcell, build      # noqa: F401  (re-exported)
+from . import geometry, font, pcell, build, checks      # noqa: F401  (re-exported)

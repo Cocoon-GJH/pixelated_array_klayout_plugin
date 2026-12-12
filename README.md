@@ -17,10 +17,11 @@ python/design100/
   pcell.py                 MetaPillar / PatchArray / MetaLabel 三个 PCell
   font.py                  矢量数字字体（取自参考 GDS）
   build.py                 整片构建：读 design 表 → GDS/OAS/lyp/csv/summary
-  checks.py                24 项校验（M0 移植，尚未提交）
+  checks.py                24 项校验，状态 PASS / FAIL / SKIP
 tech/design100.lyp         图层配色
 data/design_100_patches_1nm.csv   100 行设计表（idx, Px, Py, R，单位 nm）
-tests/smoke_build.py       无头冒烟测试
+tests/smoke_build.py       无头冒烟测试（构建 + 4 项硬断言）
+tests/smoke_checks.py      无头校验测试（构建 + 24 项校验）
 ```
 
 ## 冒烟测试
@@ -42,6 +43,32 @@ smoke: 0 failed
 
 产物写到 `out/`（已被 `.gitignore` 忽略）。
 
+## 校验
+
+```powershell
+# A) KLayout 自带 Python（没有 gdstk）→ 23 PASS + 1 SKIP
+klayout -b -r pixelated_array\tests\smoke_checks.py
+
+# B) 项目 venv（装了 gdstk 0.30.14）→ 24 PASS
+D:\Klayout\.venv\Scripts\python.exe pixelated_array\tests\smoke_checks.py
+```
+
+两种解释器的差异只体现在第三方交叉校验那一项：
+
+```
+A: 24 checks, 0 failed, 1 skipped      # SKIP 不算通过，也不影响 ok
+B: 24 checks, 0 failed, 0 skipped
+```
+
+`SKIP` 是刻意设计的：旧脚本在没装 gdstk 时会打印 `PASS`，产生「全绿」的假象。
+现在缺依赖一律 `SKIP`；文件读不开则直接 `FAIL` 并停止后续检查。
+
+```python
+from design100 import checks
+rep = checks.run("out/design_100_10x10_pcell.gds", "data/design_100_patches_1nm.csv")
+rep["ok"], len(rep["failed"]), len(rep["skipped"])
+```
+
 ## 作为 Salt 包安装（离线）
 
 1. 把整个仓库目录拷到 KLayout 的包目录：
@@ -62,7 +89,7 @@ smoke: 0 failed
 
 | 里程碑（开发文档 §10） | 状态 |
 |---|---|
-| M0 `checks.py` 移植 + 假绿灯修复（gdstk → SKIP） | 未开始（旧脚本仍在 `design_100_chip/`） |
+| M0 `checks.py` 移植 + 假绿灯修复（gdstk → SKIP） | **已完成**：无 gdstk 时 `24 checks, 0 failed, 1 skipped`；缺失文件 `FAIL` |
 | M1 逻辑内聚：`geometry` / `pcell` / `build` 入包 | **已完成**，冒烟测试与参考版 GDS 逐字节一致 |
 | M2 GUI 外壳：菜单（单 patch / 整片 / 校验 / 导出 PNG） | 未开始 |
 | M3 可视化：Marker / 报告对话框 / 统计图 | 未开始 |
