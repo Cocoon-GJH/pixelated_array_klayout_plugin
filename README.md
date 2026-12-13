@@ -180,6 +180,25 @@ pcell names: ['MetaLabel', 'MetaPillar', 'PatchArray']
 
 批处理不会自动执行 autorun 宏，所以「启动时自动注册」仍需在 GUI 里确认一次。
 
+### 真实 home 安装 / 卸载验证（已做）
+
+把 27 个被跟踪文件拷进真实的 `C:\Users\<you>\KLayout\salt\pixelated_array` 后：
+
+```
+A) 仅启动（批处理不跑 autorun）
+   SALT_PATHS ['C:\Users\...\KLayout\salt\pixelated_array\python']
+   LIBRARY False                       ← 符合预期：批处理不执行 autorun
+B) 执行包内 pymacros/design100.lym
+   LIBRARY True
+   PCELLS ['MetaLabel', 'MetaPillar', 'PatchArray']
+C) 删除 salt\pixelated_array 后
+   SALT_PATHS []
+   LIBRARY False                       ← 卸载无残留
+```
+
+结论：**包结构、`sys.path` 注入、宏注册、卸载清理** 都在真实 home 上验证通过；
+唯一没覆盖的是「GUI 启动瞬间 autorun 的外观效果」（需要一个可交互的 KLayout 窗口）。
+
 ## 状态
 
 | 里程碑（开发文档 §10） | 状态 |
@@ -188,8 +207,8 @@ pcell names: ['MetaLabel', 'MetaPillar', 'PatchArray']
 | M1 逻辑内聚：`geometry` / `pcell` / `build` 入包 | **已完成**，冒烟测试与参考版 GDS 逐字节一致 |
 | M2 GUI 外壳：菜单（单 patch / 整片 / 校验 / 导出 PNG） | **已完成**：7 项动作（含单 patch 参数对话框）与幂等菜单；GUI 内点击待人工验证（清单见下） |
 | M3 可视化：Marker / 报告对话框 / 统计图 | **已完成**：统计图 + 标准视图 + 失败几何 Marker + 校验报告对话框（`checks.format_report` 纯函数可测） |
-| M4 打包：`salt\` 安装与卸载验证 | **进行中**：包结构、`sys.path` 注入、宏注册已用 `KLAYOUT_HOME` 沙箱验证；GUI 启动 autorun 与卸载残留待人工确认 |
-| M5 分发：GitHub + Salt 源 | **进行中**：开发文档已收进 `docs/DESIGN.md`，README 相对链接已修；推送 GitHub 待定远程与凭据 |
+| M4 打包：`salt\` 安装与卸载验证 | **已完成**：真实 home 上装/卸通过（`sys.path` 注入、宏注册、卸载无残留）；GUI 启动 autorun 的外观待人工看一眼 |
+| M5 分发：GitHub + Salt 源 | **暂缓**（按你的决定暂不推送）。本地 git 历史完整，随时 `git remote add origin …` 即可推；开发文档已收进 `docs/DESIGN.md` |
 
 ## 许可
 
