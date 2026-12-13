@@ -5,6 +5,10 @@
 > 基线：v1.0（已整合 3 份调研：包规范 / 社区既有方案 / gdstk 与 GUI 校验）
 > 目标：把「venv + PowerShell + Jupyter 三层拼接」收敛成 **一个 KLayout Salt 包 + 一套 GUI 交互**。
 > 本文只做设计，不含实施。
+>
+> **仓库说明**：本文是完整的开发计划；其中引用的 `design_100_chip/`、`WINDOWS_SETUP.md`
+> 属于上游设计项目，不在本仓库内。本仓库实现的是其中的**方案 C**（KLayout Salt 包 + GUI），
+> 设计数据已随包提供（`data/design_100_patches_1nm.csv`）。
 
 ---
 

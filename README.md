@@ -235,6 +235,10 @@ powershell -ExecutionPolicy Bypass -File push.ps1 -Remote https://github.com/<yo
 
 推送后建议在 GitHub 上确认：分支为 `main`、文件数与 `git ls-files` 一致、README 能正常渲染。
 
+> 提交身份目前是占位值 `pixelated_array <pixelated_array@users.noreply.github.com>`。
+> 若希望 GitHub 把提交关联到你的账号，推送前设置 `git config user.name` / `user.email`；
+> 已有提交可用 `git rebase --root --exec "git commit --amend --no-edit --reset-author"` 重写。
+
 ## 许可
 
 MIT（见 `LICENSE`）。KLayout 本身是 GPL v2+，官方许可页明确「Ruby/Python 脚本不构成衍生作品」，
