@@ -32,20 +32,23 @@ tests/smoke_ui.py          GUI 模块的 no-op 测试（无窗口时不得报错
 tests/smoke_geometry.py    纯几何单测（12 边柱三种半径模式、柱数规则、编号尺寸，13 项）
 tests/smoke_violations.py  失败必须带几何：坏片（pitch 45 µm）应产生 marker
 tests/run_all.ps1          一次跑完以上 7 个无头测试
+push.ps1                   一条命令设置 origin 并推送（可选）
 ```
 
 ## 冒烟测试
 
+> 以下命令都在**仓库根目录**执行。
+
 ```powershell
 # 一次跑完 7 个无头测试（KLayout 批处理 + offscreen Qt）
-powershell -ExecutionPolicy Bypass -File pixelated_array\tests\run_all.ps1
+powershell -ExecutionPolicy Bypass -File tests\run_all.ps1
 ```
 
 或逐个跑：
 
 ```powershell
 # 用 KLayout 应用跑（PCell 由它求值）
-klayout -b -r pixelated_array\tests\smoke_build.py
+klayout -b -r tests\smoke_build.py
 ```
 
 期望输出：
@@ -64,10 +67,10 @@ smoke: 0 failed
 
 ```powershell
 # A) KLayout 自带 Python（没有 gdstk）→ 23 PASS + 1 SKIP
-klayout -b -r pixelated_array\tests\smoke_checks.py
+klayout -b -r tests\smoke_checks.py
 
 # B) 项目 venv（装了 gdstk 0.30.14）→ 24 PASS
-D:\Klayout\.venv\Scripts\python.exe pixelated_array\tests\smoke_checks.py
+python tests\smoke_checks.py
 ```
 
 两种解释器的差异只体现在第三方交叉校验那一项：
@@ -98,7 +101,7 @@ rep["ok"], len(rep["failed"]), len(rep["skipped"])
 ## 图像（一次一张）
 
 ```powershell
-klayout -b -r pixelated_array\tests\smoke_visuals.py
+klayout -b -r tests\smoke_visuals.py
 ```
 
 产出 6 张图到 `out/`：
@@ -164,7 +167,7 @@ klayout -b -r pixelated_array\tests\smoke_visuals.py
 KLayout 支持用 `KLAYOUT_HOME` 改 home，所以可以在工作区内模拟一次安装：
 
 ```powershell
-$home = 'D:\Klayout\.tmp\klhome'
+$home = Join-Path $env:TEMP 'klhome'
 # 把仓库（不含 .git / out）拷到 $home\salt\pixelated_array
 $env:KLAYOUT_HOME = $home
 klayout -b -rm "$home\salt\pixelated_array\pymacros\design100.lym" -r check.py
@@ -209,6 +212,28 @@ C) 删除 salt\pixelated_array 后
 | M3 可视化：Marker / 报告对话框 / 统计图 | **已完成**：统计图 + 标准视图 + 失败几何 Marker + 校验报告对话框（`checks.format_report` 纯函数可测） |
 | M4 打包：`salt\` 安装与卸载验证 | **已完成**：真实 home 上装/卸通过（`sys.path` 注入、宏注册、卸载无残留）；GUI 启动 autorun 的外观待人工看一眼 |
 | M5 分发：GitHub + Salt 源 | **暂缓**（按你的决定暂不推送）。本地 git 历史完整，随时 `git remote add origin …` 即可推；开发文档已收进 `docs/DESIGN.md` |
+
+## 发布到 GitHub
+
+仓库已做过发布前清理：只跟踪 27 个源文件，无 `out/`、无 `__pycache__`、无本机绝对路径与用户名。
+推之前先跑一遍回归：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tests\run_all.ps1
+```
+
+然后二选一：
+
+```powershell
+# 手工
+git remote add origin https://github.com/<you>/pixelated_array.git
+git push -u origin main
+
+# 或脚本（会设置/更新 origin 并打印远端分支做校验）
+powershell -ExecutionPolicy Bypass -File push.ps1 -Remote https://github.com/<you>/pixelated_array.git
+```
+
+推送后建议在 GitHub 上确认：分支为 `main`、文件数与 `git ls-files` 一致、README 能正常渲染。
 
 ## 许可
 

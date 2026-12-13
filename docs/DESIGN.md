@@ -17,7 +17,7 @@
 | # | 原先的假设 | 实际情况 | 影响 |
 |---|---|---|---|
 | 1 | 打成 `.lpk` 文件分发 | **KLayout 没有 `.lpk` 格式**：包就是「一个含 `grain.xml` 的目录」，由 Salt 管理（GUI 安装 / `klayout -y <name\|url>` / 直接拷进 `salt\`） | 分发方式改为「git 仓库源」或「目录拷贝」 |
-| 2 | 配置/宏/包都在 `%APPDATA%\KLayout` | **`%APPDATA%\KLayout` 是安装目录**；KLayout **home** 是 `C:\Users\高景晖\KLayout`（内含 `klayoutrc`、`macros/`、`pymacros/`、`python/`、`drc/`），**包装在 `~\KLayout\salt\<pkg>\`** | 本机 `salt\` 尚不存在，首次安装会创建 |
+| 2 | 配置/宏/包都在 `%APPDATA%\KLayout` | **`%APPDATA%\KLayout` 是安装目录**；KLayout **home** 是 `C:\Users\<you>\KLayout`（内含 `klayoutrc`、`macros/`、`pymacros/`、`python/`、`drc/`），**包装在 `~\KLayout\salt\<pkg>\`** | 本机 `salt\` 尚不存在，首次安装会创建 |
 | 3 | KLayout 是 GPLv3 | KLayout 是 **GPL v2 或更新**；官方 License 页明确 **Ruby/Python 脚本不构成衍生作品**，可自选许可 | 包本身可用 MIT 发布（需在包内标注） |
 
 另外发现现有校验脚本有一个**假绿灯** bug（见 §5.2），M0 里程碑里要先修。
@@ -56,7 +56,7 @@
 包目录与 `~\KLayout` 同构，加载规则也相同（`pymacros`/`macros` 递归扫描，`python`/`ruby` 进 `sys.path`）：
 
 ```
-design_100/                        ← 包根（= salt\design_100\）
+design_100/                        ← 包根（= salt\pixelated_array\）
 ├─ grain.xml                       ← 包元数据
 ├─ pymacros/
 │   └─ design100.lym               ← autorun：注册库 + 声明菜单（幂等）
@@ -231,7 +231,7 @@ C 类 Marker 映射：
 | 场景 | 做法 |
 |---|---|
 | GUI（在线） | `Tools ▸ Manage Packages ▸ Install New Packages` → 勾选 → `Apply` |
-| GUI（离线） | 把含 `grain.xml` 的目录**直接拷进** `C:\Users\高景晖\KLayout\salt\design_100\` → 重启 |
+| GUI（离线） | 把含 `grain.xml` 的目录**直接拷进** `C:\Users\<you>\KLayout\salt\pixelated_array\` → 重启 |
 | 命令行 | `klayout -y <name\|url>`（`-yd` 连依赖一起装）。**注意 `-i` 不是安装参数** |
 | 自建索引 | 设 `KLAYOUT_SALT_MINE` 指向 `http(s)://` 或 `file:` 的索引 XML |
 | 卸载 | `Tools ▸ Manage Packages ▸ Current Packages ▸ Remove Package` |
@@ -301,7 +301,7 @@ def install_once(pcell_module, build_cb, verify_cb):
 
 - **无热重载**：改 `.py` 需重启 KLayout；`importlib.reload` 只对纯辅助模块有效，对已注册的 PCell 类与已连接信号无效；
 - 开发期用 `klayout -j <源码目录>` 把仓库挂成 project 仓库，比反复装包快；
-- 装包后直接改 `salt\design_100\pymacros\*.lym` 并重启即可，**无需重装**；只有改 `grain.xml`/目录结构才需要重装。
+- 装包后直接改 `salt\pixelated_array\pymacros\*.lym` 并重启即可，**无需重装**；只有改 `grain.xml`/目录结构才需要重装。
 
 ---
 

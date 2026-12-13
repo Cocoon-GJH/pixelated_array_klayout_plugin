@@ -10,7 +10,7 @@
 The package python/ directory is added to sys.path by KLayout for an installed Salt
 package.  While developing without installing, start KLayout with
 
-    klayout -j D:\Klayout\pixelated_array
+    klayout -j path/to/repo
 
 so the package is picked up as a macro project.</doc>
  <autorun>true</autorun>
