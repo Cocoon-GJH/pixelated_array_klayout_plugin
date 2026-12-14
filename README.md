@@ -158,8 +158,8 @@ klayout -b -r tests\smoke_visuals.py
 
 ### 仓库自包含性
 
-仓库只跟踪源码：`out/`、`__pycache__/` 都在 `.gitignore` 里。已实测把 **27 个被跟踪文件**
-导出到一个空目录（等价于干净 clone），在那里跑 `tests\run_all.ps1` → **7 tests, 0 failed**；
+仓库只跟踪源码：`out/`、`__pycache__/` 都在 `.gitignore` 里。已实测把仓库跟踪的**全部文件**（`git ls-files`）
+导出到一个空目录（等价于干净 clone），在 **KLayout 0.29.4** 下跑 `tests\run_all.ps1` → **7 tests, 0 failed**；
 再把该目录作为 Salt 包挂到 `KLAYOUT_HOME\salt\` 下，`Design100PCells` 三个 PCell 正常注册。
 
 ### 无侵入验证包结构（不写用户目录）
@@ -185,7 +185,7 @@ pcell names: ['MetaLabel', 'MetaPillar', 'PatchArray']
 
 ### 真实 home 安装 / 卸载验证（已做）
 
-把 27 个被跟踪文件拷进真实的 `C:\Users\<you>\KLayout\salt\pixelated_array` 后：
+把仓库跟踪的文件拷进真实的 `C:\Users\<you>\KLayout\salt\pixelated_array` 后：
 
 ```
 A) 仅启动（批处理不跑 autorun）
@@ -202,20 +202,26 @@ C) 删除 salt\pixelated_array 后
 结论：**包结构、`sys.path` 注入、宏注册、卸载清理** 都在真实 home 上验证通过；
 唯一没覆盖的是「GUI 启动瞬间 autorun 的外观效果」（需要一个可交互的 KLayout 窗口）。
 
+## 在 AWS Windows 实例上部署（已验证）
+
+完整流程、价格与踩坑见 [docs/AWS_WINDOWS_SETUP.md](docs/AWS_WINDOWS_SETUP.md)：
+唯一推荐实例类型 `m7i-flex.large`；KLayout 0.30.13 + 内置 Python 3.11.6；
+插件以 GitHub ZIP 下载后整体拷进 `KLAYOUT_HOME\salt\pixelated_array`。
+
 ## 状态
 
 | 里程碑（开发文档 §10） | 状态 |
 |---|---|
 | M0 `checks.py` 移植 + 假绿灯修复（gdstk → SKIP） | **已完成**：无 gdstk 时 `24 checks, 0 failed, 1 skipped`；缺失文件 `FAIL` |
-| M1 逻辑内聚：`geometry` / `pcell` / `build` 入包 | **已完成**，冒烟测试与参考版 GDS 逐字节一致 |
+| M1 逻辑内聚：`geometry` / `pcell` / `build` 入包 | **已完成**，冒烟测试与参考版 GDS 逐字节一致（**KLayout 0.29.4**）；0.30.13 下几何一致、文件多出 32 字节属性前缀差异 |
 | M2 GUI 外壳：菜单（单 patch / 整片 / 校验 / 导出 PNG） | **已完成**：7 项动作（含单 patch 参数对话框）与幂等菜单；GUI 内点击待人工验证（清单见下） |
 | M3 可视化：Marker / 报告对话框 / 统计图 | **已完成**：统计图 + 标准视图 + 失败几何 Marker + 校验报告对话框（`checks.format_report` 纯函数可测） |
 | M4 打包：`salt\` 安装与卸载验证 | **已完成**：真实 home 上装/卸通过（`sys.path` 注入、宏注册、卸载无残留）；GUI 启动 autorun 的外观待人工看一眼 |
-| M5 分发：GitHub + Salt 源 | **暂缓**（按你的决定暂不推送）。本地 git 历史完整，随时 `git remote add origin …` 即可推；开发文档已收进 `docs/DESIGN.md` |
+| M5 分发：GitHub + Salt 源 | **已完成**：仓库已发布到 <https://github.com/Cocoon-GJH/pixelated_array_klayout_plugin>；Salt 源未做 |
 
 ## 发布到 GitHub
 
-仓库已做过发布前清理：只跟踪 27 个源文件，无 `out/`、无 `__pycache__`、无本机绝对路径与用户名。
+仓库已做过发布前清理：只跟踪源文件，无 `out/`、无 `__pycache__`、无本机绝对路径与用户名。
 推之前先跑一遍回归：
 
 ```powershell
@@ -226,11 +232,11 @@ powershell -ExecutionPolicy Bypass -File tests\run_all.ps1
 
 ```powershell
 # 手工
-git remote add origin https://github.com/<you>/pixelated_array.git
+git remote add origin https://github.com/Cocoon-GJH/pixelated_array_klayout_plugin.git
 git push -u origin main
 
 # 或脚本（会设置/更新 origin 并打印远端分支做校验）
-powershell -ExecutionPolicy Bypass -File push.ps1 -Remote https://github.com/<you>/pixelated_array.git
+powershell -ExecutionPolicy Bypass -File push.ps1 -Remote https://github.com/Cocoon-GJH/pixelated_array_klayout_plugin.git
 ```
 
 推送后建议在 GitHub 上确认：分支为 `main`、文件数与 `git ls-files` 一致、README 能正常渲染。

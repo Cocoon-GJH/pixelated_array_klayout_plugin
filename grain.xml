@@ -6,10 +6,10 @@
  <doc>KLayout PCell library and chip builder for the design_100 EBL test chip:
 10 x 10 arrays of sub-wavelength pillars, two-digit ids, one alignment square and a
 2 x 2 mm die outline, written as GDS/OASIS with AREF instances.</doc>
- <doc-url>https://github.com/OWNER/pixelated_array</doc-url>
- <url>git+https://github.com/OWNER/pixelated_array.git</url>
+ <doc-url>https://github.com/Cocoon-GJH/pixelated_array_klayout_plugin</doc-url>
+ <url>git+https://github.com/Cocoon-GJH/pixelated_array_klayout_plugin.git</url>
  <license>MIT</license>
  <author>pixelated_array contributors</author>
- <author-contact>https://github.com/OWNER/pixelated_array/issues</author-contact>
+ <author-contact>https://github.com/Cocoon-GJH/pixelated_array_klayout_plugin/issues</author-contact>
  <hidden>false</hidden>
 </salt-grain>
