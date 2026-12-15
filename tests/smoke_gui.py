@@ -115,8 +115,10 @@ def main():
         check("pasted text result shows 10 of 10",
               "Definitions used: 10 of 10 supplied" in dlg.result_text.toPlainText())
 
-        dlg.close()
+        check("dialog visible before close", dlg.isVisible())
+        dlg.close_btn.click()
         pump()
+        check("close button hides dialog", not dlg.isVisible(), dlg.isVisible())
     except Exception:
         print(traceback.format_exc())
         check("no exception", False)
