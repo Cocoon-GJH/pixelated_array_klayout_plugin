@@ -133,6 +133,8 @@ Tools ▸ Pixelated Array...
 
 它打开一个模型对话框，按“设置 → 构建 → 结果”逐步展开：
 
+- 对话框采用左右两栏：左侧为 **Layout / Advanced**，右侧为 **Patch definitions**
+  文本框，下方为按钮与 Result 区；默认约 960×372，Build 后约 960×511（预期随字体/DPI 略有浮动）。
 - 初始只显示布局设置（**Patches (N) / Rows / Columns**）、patch definitions 文本框、
   `Preview` / `Build` 按钮；`Advanced`（pitch、field size、pillar vertices、radius mode）
   默认折叠。
@@ -152,6 +154,10 @@ Tools ▸ Pixelated Array...
   原生参数调整仍通过 `Design100PCells` 的 Instance Properties 完成。
 - 默认配置输出文件名保持不变：`design_100_10x10_pcell.*`；
   自定义布局为 `design_<N>_<rows>x<cols>_pcell.*`。
+
+布局示意图（mock，非实际截图）：
+
+![Pixelated Array dialog layout](docs/dialog_layout_mock.png)
 
 **手工验证清单**：
 

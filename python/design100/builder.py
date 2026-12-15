@@ -81,6 +81,7 @@ class ChipBuilderDialog(pya.QDialog):
         layout_form.addRow("Columns", self.cols_spin)
         layout_form.addRow("", self.layout_hint)
         self.layout_group.setLayout(layout_form)
+        self.layout_group.setMinimumWidth(320)
 
         self.defs_group = pya.QGroupBox("Patch definitions")
         self.defs_help = pya.QLabel(
@@ -96,6 +97,7 @@ class ChipBuilderDialog(pya.QDialog):
         defs_box.addWidget(self.defs_help)
         defs_box.addWidget(self.defs_edit)
         self.defs_group.setLayout(defs_box)
+        self.defs_group.setMinimumWidth(600)
 
         self.advanced_toggle = pya.QPushButton("Advanced \u25b8")
         self.advanced_group = pya.QGroupBox("Advanced")
@@ -142,7 +144,7 @@ class ChipBuilderDialog(pya.QDialog):
         self.result_group = pya.QGroupBox("Result")
         self.result_text = pya.QTextEdit()
         self.result_text.setReadOnly(True)
-        self.result_text.setMinimumHeight(150)
+        self.result_text.setMinimumHeight(130)
         self.verify_btn = pya.QPushButton("Verify")
         self.violations_btn = pya.QPushButton("Show violations")
         self.export_btn = pya.QPushButton("Export views")
@@ -162,11 +164,22 @@ class ChipBuilderDialog(pya.QDialog):
         self.result_group.setLayout(result_box)
         self.result_group.setVisible(False)
 
+        left_column = pya.QVBoxLayout()
+        left_column.addWidget(self.layout_group)
+        left_column.addWidget(self.advanced_toggle)
+        left_column.addWidget(self.advanced_group)
+        left_column.addStretch()
+
+        right_column = pya.QVBoxLayout()
+        right_column.addWidget(self.defs_group)
+        right_column.addStretch()
+
+        main_row = pya.QHBoxLayout()
+        main_row.addLayout(left_column, 0)
+        main_row.addLayout(right_column, 1)
+
         box = pya.QVBoxLayout()
-        box.addWidget(self.layout_group)
-        box.addWidget(self.defs_group)
-        box.addWidget(self.advanced_toggle)
-        box.addWidget(self.advanced_group)
+        box.addLayout(main_row)
         box.addLayout(buttons)
         box.addWidget(self.result_group)
         self.setLayout(box)
@@ -190,7 +203,8 @@ class ChipBuilderDialog(pya.QDialog):
         _connect(self.export_btn, "clicked", self._on_export_views)
         _connect(self.charts_btn, "clicked", self._on_statistics)
 
-        self.resize(780, 300)
+        self.setMinimumWidth(960)
+        self.resize(1000, 420)
         self._refresh_validation()
         self.adjustSize()
 

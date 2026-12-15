@@ -51,6 +51,9 @@ def main():
         pump()
 
         check("dialog constructed", True)
+        check("dialog uses a wide two-column layout",
+              dlg.width >= 900 and dlg.width > dlg.height,
+              (dlg.width, dlg.height))
         check("result hidden before build", not dlg.result_group.isVisible(),
               dlg.result_group.isVisible())
         check("advanced hidden initially", not dlg.advanced_group.isVisible(),
@@ -96,6 +99,9 @@ def main():
                    summary["empty_slots"]))
             check("GDS written", os.path.exists(summary["gds"]), summary["gds"])
             check("result visible after build", dlg.result_group.isVisible())
+            check("dialog stays landscape with Result visible",
+                  dlg.width >= 900 and dlg.width > dlg.height,
+                  (dlg.width, dlg.height))
             check("verify enabled", dlg.verify_btn.isEnabled())
             check("result text mentions paste count",
                   "Definitions used: 10 of 100 supplied" in dlg.result_text.toPlainText())
