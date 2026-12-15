@@ -11,7 +11,7 @@ PKG_ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(PKG_ROOT, "python"))
 
 import design100                                       # noqa: E402
-from design100 import ui                               # noqa: E402
+from design100 import ui, builder                      # noqa: E402
 
 
 def main():
@@ -19,17 +19,25 @@ def main():
     print("package root       :", ui.package_root())
     print("actions            :", [name for name, _title, _fn in ui.ACTIONS])
 
+    if len(ui.ACTIONS) != 1:
+        print("FAIL: expected exactly one top-level menu action")
+        return 1
+    if ui.ACTIONS[0][0] != "design100_open":
+        print("FAIL: unexpected action name")
+        return 1
+    if not hasattr(builder, "ChipBuilderDialog"):
+        print("FAIL: builder dialog class missing")
+        return 1
+
     installed = ui.install_menu_once()
     print("install_menu_once  :", installed)
     if installed:
         print("FAIL: expected no-op without a main window")
         return 1
 
-    # every handler must return quietly when there is no GUI
-    for handler in (ui._build_full_chip, ui._single_patch, ui._verify_chip, ui._show_violations,
-                    ui._export_view, ui._export_views, ui._statistics):
-        handler()
-    print("handlers no-op     : OK")
+    # the single handler must return quietly when there is no GUI
+    ui._open_builder()
+    print("open builder no-op : OK")
 
     from design100 import dialogs
     no_dialog = dialogs.ask_patch_params() is None

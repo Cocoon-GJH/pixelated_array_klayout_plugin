@@ -1,10 +1,9 @@
-"""Statistical charts of the design table (matplotlib, no display required).
+"""Statistical charts of the patch definitions (matplotlib, no display required).
 
 Only the *statistics* need drawing - the geometric checks are reported as text, tables
 or markers.  KLayout's bundled Python already ships matplotlib, so this module adds no
 dependency.
 """
-import csv
 import math
 import os
 
@@ -12,27 +11,39 @@ import matplotlib
 matplotlib.use("Agg")                       # must happen before pyplot is imported
 import matplotlib.pyplot as plt              # noqa: E402
 
+from . import spec
+
 
 def read_rows(csv_path):
-    """Read ``idx, Px_nm, Py_nm, R_nm`` rows (comments and blank lines ignored)."""
+    """Read patch definitions and return ``[{idx, px_nm, py_nm, r_nm}, ...]``."""
+    return [dict(idx=idx, px_nm=px, py_nm=py, r_nm=r)
+            for idx, px, py, r in spec.read_table(csv_path)]
+
+
+def _rows(source):
+    """Normalise a CSV path, resolved definitions or row dicts to row dicts."""
+    if isinstance(source, str):
+        return read_rows(source)
     rows = []
-    with open(csv_path, encoding="utf-8", errors="replace") as fp:
-        for line in fp:
-            line = line.strip()
-            if not line or line.startswith("#"):
-                continue
-            parts = [p.strip() for p in line.split(",")]
-            if len(parts) < 4:
-                continue
-            rows.append(dict(idx=int(parts[0]), px_nm=int(parts[1]),
-                             py_nm=int(parts[2]), r_nm=int(parts[3])))
-    rows.sort(key=lambda r: r["idx"])
+    for item in source:
+        if isinstance(item, dict):
+            rows.append(dict(idx=int(item["idx"]), px_nm=int(item["px_nm"]),
+                             py_nm=int(item["py_nm"]), r_nm=int(item["r_nm"])))
+        elif len(item) == 3:
+            px, py, r = item
+            rows.append(dict(idx=len(rows), px_nm=int(px), py_nm=int(py), r_nm=int(r)))
+        else:
+            idx, px, py, r = item
+            rows.append(dict(idx=int(idx), px_nm=int(px), py_nm=int(py), r_nm=int(r)))
     return rows
 
 
-def parameter_figure(csv_path, png_path):
-    """Px / Py / R / fill factor over the patch index (4 stacked panels)."""
-    rows = read_rows(csv_path)
+def parameter_figure(source, png_path):
+    """Px / Py / R / fill factor over the patch index (4 stacked panels).
+
+    ``source`` can be a CSV path or the resolved ``definitions`` list.
+    """
+    rows = _rows(source)
     idx = [r["idx"] for r in rows]
     px = [r["px_nm"] / 1000.0 for r in rows]
     py = [r["py_nm"] / 1000.0 for r in rows]
@@ -48,10 +59,12 @@ def parameter_figure(csv_path, png_path):
         ax.plot(idx, data, "o-", ms=3.5, lw=1.0, color=colour)
         ax.set_ylabel(label, fontsize=9)
         ax.grid(alpha=0.3)
-    axes[-1].set_xlabel("patch index  (id = row*10 + col, row 0 = TOP)")
+    axes[-1].set_xlabel("patch index")
     axes[-1].set_xlim(-1, max(idx) + 1)
-    axes[-1].set_xticks(range(0, max(idx) + 1, 10))
-    fig.suptitle("design_100: design parameters of the %d patches" % len(rows), fontsize=12)
+    step = 10 if len(rows) > 20 else 1
+    axes[-1].set_xticks(range(0, max(idx) + 1, step))
+    fig.suptitle("pixelated array: design parameters of the %d patches" % len(rows),
+                 fontsize=12)
     fig.tight_layout()
 
     os.makedirs(os.path.dirname(png_path) or ".", exist_ok=True)
@@ -60,12 +73,12 @@ def parameter_figure(csv_path, png_path):
     return png_path
 
 
-def gap_histogram(csv_path, png_path, pitch_um=100.0, field_um=50.0):
-    """Histogram of the horizontal / vertical gaps implied by the table.
+def gap_histogram(source, png_path, pitch_um=100.0, field_um=50.0):
+    """Histogram of the horizontal / vertical gaps implied by the definitions.
 
     ``gap = pitch - n * P`` with ``n = round(field / P)`` - the same rule the builder uses.
     """
-    rows = read_rows(csv_path)
+    rows = _rows(source)
     gaps = []
     for r in rows:
         nx = max(1, int(round(field_um * 1000.0 / r["px_nm"])))
@@ -79,7 +92,7 @@ def gap_histogram(csv_path, png_path, pitch_um=100.0, field_um=50.0):
                label="nominal gap = %.1f um" % (pitch_um - field_um))
     ax.set_xlabel("gap between neighbouring arrays (um)")
     ax.set_ylabel("count")
-    ax.set_title("design_100: gap distribution (%d values)" % len(gaps), fontsize=11)
+    ax.set_title("pixelated array: gap distribution (%d values)" % len(gaps), fontsize=11)
     ax.grid(alpha=0.3)
     ax.legend(fontsize=9)
     fig.tight_layout()

@@ -1,43 +1,39 @@
-"""GUI integration for the KLayout application: menu entries and their actions.
+"""KLayout GUI integration: one Tools entry that opens the Pixelated Array dialog.
 
 The autorun macro calls :func:`install_menu_once`.  Every entry point degrades to a
 no-op when there is no main window (``klayout -b`` / plain Python), so the package keeps
 working headless and is safe to import anywhere.
 
-Menu layout note: the entries are currently added flat to ``Tools`` with a
-``design_100:`` prefix.  A real sub-menu (``Tools > design_100 > ...``) needs
-``AbstractMenu.insert_menu`` whose path syntax is still unverified on 0.29.4 (see the
-development plan, section 12), so this is the conservative version.
+All user tasks live inside the single modeless dialog (``builder.ChipBuilderDialog``):
+layout settings first, advanced settings folded away, and verification / export actions
+revealed only after a successful build.
 """
 import os
 
 import pya
 
-from . import build as chip_build
-from . import checks
-from . import views
-
 MENU = "tools_menu"
-GDS_NAME = "design_100_10x10_pcell.gds"
-REPORT_NAME = "verify_report.txt"
-PNG_NAME = "design100_view.png"
 
-#: (internal action name, menu title, handler name)
+#: the only menu entry exposed by this package
 ACTIONS = (
-    ("design100_build_chip", "design_100: build full chip", "_build_full_chip"),
-    ("design100_single_patch", "design_100: single patch...", "_single_patch"),
-    ("design100_verify", "design_100: verify chip", "_verify_chip"),
-    ("design100_show_violations", "design_100: show violations", "_show_violations"),
-    ("design100_export_png", "design_100: export view as PNG", "_export_view"),
-    ("design100_export_views", "design_100: export standard views", "_export_views"),
-    ("design100_statistics", "design_100: statistics charts", "_statistics"),
+    ("design100_open", "Pixelated Array...", "_open_builder"),
 )
 
-#: report of the most recent verification, used by the "show violations" action
-_last_report = None
+#: flat entries added by earlier releases; removed when present in an already-open session
+LEGACY_ACTIONS = (
+    "design100_build_chip",
+    "design100_single_patch",
+    "design100_verify",
+    "design100_show_violations",
+    "design100_export_png",
+    "design100_export_views",
+    "design100_statistics",
+)
+
+#: keep the modeless dialog alive for the lifetime of the KLayout session
+_builder_dialog = None
 
 
-# --------------------------------------------------------------------------- helpers
 def package_root():
     """<package>/python/design100/ui.py -> <package>"""
     return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -105,178 +101,51 @@ def _view_or_new(mw):
 
 # --------------------------------------------------------------------------- menu
 def install_menu_once():
-    """Add the ``Tools`` entries if missing.  Returns True when something was added."""
+    """Install the single Tools entry and remove the old flat entries if present.
+
+    Returns True when the menu changed (an item was added or a legacy item removed).
+    """
     mw = _main_window()
     if mw is None:
         return False
 
     menu = mw.menu()
-    added = False
+    changed = False
+    for legacy in LEGACY_ACTIONS:
+        path = "%s.%s" % (MENU, legacy)
+        if menu.action(path) is not None:
+            menu.delete_item(path)
+            changed = True
+
     for name, title, handler in ACTIONS:
         path = "%s.%s" % (MENU, name)
-        if menu.action(path) is not None:        # already installed
+        if menu.action(path) is not None:
             continue
         action = pya.Action()
         action.title = title
         _connect(action, globals()[handler])
         menu.insert_item(MENU + ".end", name, action)
-        added = True
-    return added
+        changed = True
+    return changed
 
 
 # --------------------------------------------------------------------------- actions
-def _build_full_chip():
+def _open_builder():
+    """Open (or raise) the single modeless Pixelated Array dialog."""
+    global _builder_dialog
     mw = _main_window()
     if mw is None:
         return
     try:
-        cfg = dict(chip_build.CFG)
-        cfg["out_dir"] = out_dir()
-        layout, _table, summary = chip_build.build(cfg)
-
-        view = _view_or_new(mw)
-        if view is not None:
-            view.show_layout(layout, True)
-            view.zoom_fit()
-
-        _status(mw, "design_100: %d patches, %d pillars, GDS %d B"
-                % (summary["patches"], summary["pillars_total"], summary["gds_bytes"]))
+        if _builder_dialog is None:
+            from . import builder
+            _builder_dialog = builder.ChipBuilderDialog(
+                mw, mw, status=_status, error=_error,
+                get_view=_view_or_new, out_dir=out_dir())
+        _builder_dialog.show()
+        try:
+            _builder_dialog.raise_()
+        except Exception:
+            pass
     except Exception as exc:
-        _error("design_100: build failed", str(exc))
-
-
-def _run_checks():
-    """Verify the chip in ``out/`` (building it first if needed); returns the report."""
-    gds = os.path.join(out_dir(), GDS_NAME)
-    if not os.path.exists(gds):
-        cfg = dict(chip_build.CFG)
-        cfg["out_dir"] = out_dir()
-        chip_build.build(cfg)
-    return checks.run(gds,
-                      os.path.join(package_root(), "data", "design_100_patches_1nm.csv"),
-                      os.path.join(out_dir(), REPORT_NAME))
-
-
-def _single_patch():
-    """Ask for one patch's parameters and show the resulting field in the current view."""
-    mw = _main_window()
-    if mw is None:
-        return
-    try:
-        from . import dialogs                        # lazy: only needed in the GUI
-
-        params = dialogs.ask_patch_params(mw)
-        if not params:
-            _status(mw, "design_100: single patch cancelled")
-            return
-
-        layout = chip_build.build_single_patch(**params)
-        view = _view_or_new(mw)
-        if view is not None:
-            view.show_layout(layout, True)
-            view.zoom_fit()
-        _status(mw, "design_100: single patch Px=%d Py=%d R=%d, %d vertices"
-                % (params["px_nm"], params["py_nm"], params["r_nm"], params["npts"]))
-    except Exception as exc:
-        _error("design_100: single patch failed", str(exc))
-
-
-def _verify_chip():
-    global _last_report
-    mw = _main_window()
-    if mw is None:
-        return
-    try:
-        _last_report = _run_checks()
-        text = "%d checks, %d failed, %d skipped" % (
-            _last_report["total"], len(_last_report["failed"]), len(_last_report["skipped"]))
-        _status(mw, "design_100: " + text)
-
-        from . import dialogs                    # lazy: GUI-only helper
-        if not dialogs.show_report(_last_report, mw):
-            _info("design_100 verification", text)
-    except Exception as exc:
-        _error("design_100: verification failed", str(exc))
-
-
-def _show_violations():
-    """Draw the geometry of the last verification's failures as view markers."""
-    global _last_report
-    mw = _main_window()
-    if mw is None:
-        return
-    try:
-        view = mw.current_view()
-        if view is None:
-            _status(mw, "design_100: no view to annotate")
-            return
-
-        if _last_report is None:
-            _last_report = _run_checks()
-
-        view.clear_markers()
-        count = 0
-        for item in _last_report["markers"]:
-            for box in item["geom"]:
-                marker = pya.Marker()
-                marker.set_box(pya.DBox(float(box[0]), float(box[1]),
-                                        float(box[2]), float(box[3])))
-                view.add_marker(marker)
-                count += 1
-
-        if count == 0:
-            _status(mw, "design_100: no violations to show")
-        else:
-            view.zoom_fit()
-            _status(mw, "design_100: %d violation marker(s) for %d check(s)"
-                    % (count, len(_last_report["markers"])))
-    except Exception as exc:
-        _error("design_100: marker display failed", str(exc))
-
-
-def _export_view():
-    mw = _main_window()
-    if mw is None:
-        return
-    try:
-        view = mw.current_view()
-        if view is None:
-            _status(mw, "design_100: no view to export")
-            return
-        path = os.path.join(out_dir(), PNG_NAME)
-        view.save_image(path, 1600, 1600)
-        _status(mw, "design_100: wrote " + path)
-    except Exception as exc:
-        _error("design_100: export failed", str(exc))
-
-
-def _export_views():
-    """Export the standard set of views (chip / patch / detail / label)."""
-    mw = _main_window()
-    if mw is None:
-        return
-    try:
-        view = mw.current_view()
-        if view is None:
-            _status(mw, "design_100: no view to export")
-            return
-        written = views.export_all(view, out_dir(), prefix="view")
-        _status(mw, "design_100: wrote %d images to %s" % (len(written), out_dir()))
-    except Exception as exc:
-        _error("design_100: view export failed", str(exc))
-
-
-def _statistics():
-    """Draw the parameter / gap charts (matplotlib is imported lazily)."""
-    mw = _main_window()
-    if mw is None:
-        return
-    try:
-        from . import charts                       # lazy: keeps KLayout startup light
-
-        csv_path = os.path.join(package_root(), "data", "design_100_patches_1nm.csv")
-        figs = (charts.parameter_figure(csv_path, os.path.join(out_dir(), "chart_parameters.png")),
-                charts.gap_histogram(csv_path, os.path.join(out_dir(), "chart_gaps.png")))
-        _status(mw, "design_100: wrote %d charts to %s" % (len(figs), out_dir()))
-    except Exception as exc:
-        _error("design_100: statistics failed", str(exc))
+        _error("Pixelated Array: failed to open dialog", str(exc))

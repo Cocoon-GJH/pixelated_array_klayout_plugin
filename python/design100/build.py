@@ -1,23 +1,19 @@
 #!/usr/bin/env python3
-"""Build the design_100 patch chip: 10 x 10 arrays, each a KLayout PCell-array.
+"""Build a pixelated-array chip: N patches arranged in an explicit rows x cols grid.
 
-Input :  design_100/design_100_patches_1nm.csv   (idx, Px_nm, Py_nm, R_nm)
-Output:  out/design_100_10x10_pcell.gds / .oas
-         out/design_100_10x10_pcell.lyp          (layer colours for KLayout)
-         out/patch_table.csv                     (derived numbers per patch)
-         out/summary.json
+Input :  patch definitions (CSV file or pasted text; Px_nm, Py_nm, R_nm per patch)
+Output:  out/design_<N>_<rows>x<cols>_pcell.gds / .oas / .lyp
+         out/patch_table.csv, out/summary.json
 
 Layout rules (see README.md)
-  1. one table row  -> one patch cell, drawn as ONE regular-array (AREF) instance of
-     a 12-point pillar PCell, periods Px / Py in x / y,
-  2. the pillar array field is 50 um x 50 um  (n = round(50 um / P)),
-  3. the 100 patches are tiled 10 x 10 with a 100 um centre-to-centre pitch, so the
-     gap between two fields is ~50 um and every field fills 25 % of its 100 um cell,
-  4. each field carries a two-character id 00...99 (vector font, layer 2/0),
-     id = 10 * row + col, row/col counted from the bottom-left field,
-  5. one 50 x 50 um alignment square on layer 3/0, sitting in the virtual patch slot
-     (-1,-1) just outside the 10 x 10 matrix (no centre fiducial any more),
-  6. the die outline stays 2 x 2 mm, i.e. it is no longer derived from the pitch.
+  1. one definition -> one patch cell, drawn as ONE regular-array (AREF) instance of
+     a pillar PCell, periods Px / Py in x / y,
+  2. the pillar array field is field_um x field_um (n = round(field / P)),
+  3. the first N definitions are placed row-major from the TOP-LEFT in a rows x cols
+     grid; trailing slots stay empty when rows * cols > N,
+  4. each field carries an id 00..N-1 (vector font, layer 2/0),
+  5. alignment marks sit in the configured virtual patch slots (default (-1,-1)),
+  6. the die outline defaults to 2 x 2 mm and is decoupled from the patch pitch.
 
 Run inside KLayout (preferred, that is the tool that owns the PCells):
     klayout -b -r build_design100.py
@@ -38,51 +34,15 @@ except ImportError:               # plain CPython with the pip `klayout` package
     import klayout.db as pya
 
 from . import pcell
+from . import spec
 
-def _default_csv():
-    """The design table shipped with the package (``data/``)."""
-    return os.path.join(DATA_DIR, "design_100_patches_1nm.csv")
-
-
-DEFAULT_CSV = _default_csv()
+DEFAULT_CSV = spec.DEFAULT_CSV
 OUT_DIR = os.path.join(os.getcwd(), "out")   # overridable with cfg["out_dir"]
 
-TOP_CELL = "CHIP_DESIGN_100"
+TOP_CELL = spec.DEFAULT_TOP_CELL
 
-CFG = dict(
-    csv=DEFAULT_CSV,
-    grid=10,               # 10 x 10 patches
-    pitch_um=100.0,        # centre-to-centre distance of two patch fields
-    field_um=50.0,         # pillar array field size (the 25 % occupancy)
-    npts=12,               # pillar polygon vertices ("few point" instance PCell)
-    r_mode="inscribed",    # reference 9-patch style: flat sides tangent to R
-    # reference 9-patch label layout: the text cells are 500 x 700 dbu and the
-    # reference instantiates them with magnification 10 -> glyph 5 x 7 um, stroke 1 um.
-    # A single glyph sits with its left edge 10 um left of the array origin, i.e. its
-    # right edge 5 um left of the array edge and its bottom 1 um above the array top.
-    label_h_um=7.0,        # glyph height (ref: 0.7 um cell x mag 10)
-    label_track=0.2,       # glyph gap, fraction of the glyph width (1 um @ 7 um)
-    label_right_um=-5.0,   # label right edge relative to the array left edge (ref)
-    label_dy_um=1.0,       # label bottom relative to the array top edge (ref)
-    marks=True,            # alignment marks on layer 3/0
-    # mark centres in patch-grid units: patch (col,row) centre = (col,row),
-    # row counted from the TOP (same frame as the patch id).
-    # Round 2: ONE 50 x 50 um square in the *virtual* patch slot (-1,-1), i.e. just
-    # above-left of PATCH_00 -> (-550, +550) um.  A 50 um square no longer fits in the
-    # field gap (that is only 50 um wide now), so the marker moved outside the 10 x 10
-    # matrix and keeps its round-1 size instead of being shrunk.
-    mark_grid=((-1.0, -1.0),),
-    mark_size_um=50.0,     # square fiducial, reference style (NOT scaled with the field)
-    mark_centre=False,     # round 2: no extra 10 x 10 um fiducial at the die centre
-    die_frame=True,        # 2 um outline on layer 0/0 = the 2 x 2 mm die boundary
-    die_frame_um=2.0,      # frame line width
-    # Round 2: the die is no longer n*pitch wide (that would now be 1 mm).  The 2 x 2 mm
-    # outline of round 1 is kept, so the arrays just get more air around them.
-    die_half_um=1000.0,    # die half size (um) -- 1000 -> 2 x 2 mm chip
-    gds_name="design_100_10x10_pcell.gds",
-    oas_name="design_100_10x10_pcell.oas",
-    lyp_name="design_100_10x10_pcell.lyp",
-)
+#: default build configuration; see spec.DEFAULT_CFG for the full field list
+CFG = dict(spec.DEFAULT_CFG)
 
 
 # ------------------------------------------------------------------------------------
@@ -135,52 +95,41 @@ def parse_args(argv):
 
 
 def read_table(path):
-    """Read  idx, Px_nm, Py_nm, R_nm  (comments/blank lines ignored)."""
-    rows = []
-    with open(path, encoding="utf-8", errors="replace") as fp:
-        for line in fp:
-            line = line.strip()
-            if not line or line.startswith("#"):
-                continue
-            parts = [p.strip() for p in line.split(",")]
-            if len(parts) < 4:
-                continue
-            rows.append((int(parts[0]), int(parts[1]), int(parts[2]), int(parts[3])))
-    rows.sort(key=lambda r: r[0])
-    if len(rows) != 100:
-        raise SystemExit("expected 100 rows in %s, found %d" % (path, len(rows)))
-    if [r[0] for r in rows] != list(range(100)):
-        raise SystemExit("patch indices are not 0..99 in %s" % path)
-    return rows
+    """Read patch definitions; see :func:`spec.parse_table_text` for the formats."""
+    return spec.read_table(path)
 
 
-def grid_to_nm(u, v, n, pitch_nm):
-    """Patch-grid coordinates (row counted from the TOP) -> layout nm.
+def grid_to_nm(u, v, cols, rows, pitch_nm):
+    """Patch-grid coordinates (row counted from the TOP) -> layout nm."""
+    return spec.grid_to_nm(u, v, cols, rows, pitch_nm)
 
-    Patch (col, row) centre sits on the integer grid point (u, v) = (col, row), so the
-    middle of the gap between patch i and i+1 is at u (or v) = i + 0.5.
+
+def build(cfg, table_text=None):
+    """Build a chip from a configuration.
+
+    ``cfg`` accepts the fields of :data:`spec.DEFAULT_CFG`; ``table_text`` overrides the
+    patch definitions with pasted text.  The layout is ``rows x cols`` with the first
+    ``patches`` definitions placed row-major from the top-left; trailing slots stay empty.
     """
-    mid = (n - 1) / 2.0
-    return int(round((u - mid) * pitch_nm)), int(round((mid - v) * pitch_nm))
-
-
-def build(cfg):
-    out_dir = cfg.get("out_dir") or OUT_DIR
-    rows = read_table(cfg["csv"])
-    n = int(cfg["grid"])
-    pitch_nm = int(round(cfg["pitch_um"] * 1000.0))
-    field_nm = int(round(cfg["field_um"] * 1000.0))
+    resolved = spec.resolve_config(cfg, table_text=table_text)
+    out_dir = resolved.get("out_dir") or OUT_DIR
+    definitions = resolved["definitions"]
+    n = resolved["patches"]
+    grid_rows = resolved["rows"]
+    grid_cols = resolved["cols"]
+    pitch_nm = resolved["pitch_nm"]
+    field_nm = resolved["field_nm"]
 
     ly = pya.Layout()
     ly.dbu = pcell.DBU
     pcell.register_pcells(ly)
-    top = ly.create_cell(TOP_CELL)
+    top = ly.create_cell(resolved["top_cell"])
 
     table = []
-    for idx, px, py, r in rows:
-        # id 00 at the TOP-LEFT, ids grow to the right and downwards
-        col, row = idx % n, idx // n
-        cx, cy = grid_to_nm(col, row, n, pitch_nm)
+    for idx, px, py, r in definitions:
+        # ids are sequential and grow rightwards, then downwards from the TOP-LEFT
+        row, col = divmod(idx, grid_cols)
+        cx, cy = spec.grid_to_nm(col, row, grid_cols, grid_rows, pitch_nm)
 
         nx = pcell.pillar_count(field_nm, px)
         ny = pcell.pillar_count(field_nm, py)
@@ -188,8 +137,8 @@ def build(cfg):
 
         patch = ly.create_cell("PatchArray", {
             "px_nm": px, "py_nm": py, "r_nm": r,
-            "size_um": cfg["field_um"], "npts": int(cfg["npts"]),
-            "mode": cfg["r_mode"], "tag": "%02d" % idx,
+            "size_um": resolved["field_um"], "npts": int(resolved["npts"]),
+            "mode": resolved["r_mode"], "tag": "%02d" % idx,
             "l_pillar": pya.LayerInfo(*pcell.LAYER_PILLAR),
         })
         if patch is None:
@@ -203,15 +152,15 @@ def build(cfg):
         # two-character id at the TOP-LEFT corner of the array, reference layout/style
         label = ly.create_cell("MetaLabel", {
             "text": "%02d" % idx,
-            "h_um": cfg["label_h_um"],
-            "track": float(cfg["label_track"]),
+            "h_um": resolved["label_h_um"],
+            "track": float(resolved["label_track"]),
             "l_text": pya.LayerInfo(*pcell.LAYER_LABEL),
         })
         # right-aligned, like the single reference glyph: its right edge stays 5 um
         # left of the array edge, a second digit simply extends further left
         lbl_w = label.bbox().width()
-        lbl_x = int(round(x0 + pbb.left + cfg["label_right_um"] * 1000.0 - lbl_w))
-        lbl_y = int(round(y0 + pbb.top + cfg["label_dy_um"] * 1000.0))
+        lbl_x = int(round(x0 + pbb.left + resolved["label_right_um"] * 1000.0 - lbl_w))
+        lbl_y = int(round(y0 + pbb.top + resolved["label_dy_um"] * 1000.0))
         top.insert(pya.CellInstArray(label.cell_index(), pya.Trans(lbl_x, lbl_y)))
 
         table.append(dict(idx=idx, row=row, col=col, px_nm=px, py_nm=py, r_nm=r,
@@ -223,18 +172,22 @@ def build(cfg):
                           patch_cell="PATCH_%02d" % idx, label_cell="LBL_%02d" % idx,
                           cell=patch, lbl_cell=label))
 
-    marks = add_marks(ly, top, cfg, n, pitch_nm) if cfg["marks"] else []
-    if cfg["die_frame"]:
-        add_die_frame(ly, top, cfg, n, pitch_nm)
-    rename_cells(ly, table, int(cfg["npts"]))
+    marks = add_marks(ly, top, resolved) if resolved["marks"] else []
+    if resolved["die_frame"]:
+        add_die_frame(ly, top, resolved)
+    rename_cells(ly, table, int(resolved["npts"]))
 
     # ---- report -------------------------------------------------------------------
     total = sum(t["pillars"] for t in table)
     bb = top.dbbox()
     summary = dict(
-        top_cell=TOP_CELL, dbu_um=ly.dbu, patches=len(table),
-        grid=[n, n], pitch_um=cfg["pitch_um"], field_um=cfg["field_um"],
-        pitch_nm=pitch_nm, npts=int(cfg["npts"]), r_mode=cfg["r_mode"],
+        top_cell=resolved["top_cell"], dbu_um=ly.dbu, patches=len(table),
+        rows=grid_rows, cols=grid_cols, slots=resolved["slots"],
+        empty_slots=resolved["empty_slots"], grid=[grid_rows, grid_cols],
+        definition_count=resolved["definition_count"],
+        pitch_um=resolved["pitch_um"], field_um=resolved["field_um"],
+        pitch_nm=pitch_nm, field_nm=field_nm,
+        npts=int(resolved["npts"]), r_mode=resolved["r_mode"],
         pillars_per_patch_min=min(t["pillars"] for t in table),
         pillars_per_patch_max=max(t["pillars"] for t in table),
         pillars_total=total,
@@ -244,44 +197,54 @@ def build(cfg):
                      max(t["y1_nm"] for t in table) / 1000.0],
         bbox_um=[bb.left, bb.bottom, bb.right, bb.top],
         bbox_size_um=[bb.width(), bb.height()],
-        coverage_of_pitch=float(cfg["field_um"]) ** 2 / float(cfg["pitch_um"]) ** 2,
-        marks=len(marks), mark_grid=list(cfg["mark_grid"]),
-        mark_size_um=cfg["mark_size_um"],
+        coverage_of_pitch=float(resolved["field_um"]) ** 2 / float(resolved["pitch_um"]) ** 2,
+        coverage_of_grid=(len(table) * float(resolved["field_um"]) ** 2
+                          / (resolved["slots"] * float(resolved["pitch_um"]) ** 2)),
+        marks=len(marks), mark_grid=list(resolved["mark_grid"]),
+        mark_size_um=resolved["mark_size_um"],
         mark_positions_um=[[m["x_nm"] / 1000.0, m["y_nm"] / 1000.0] for m in marks],
-        die_frame_um=cfg["die_frame_um"] if cfg["die_frame"] else 0.0,
-        die_half_um=cfg["die_half_um"] if cfg["die_frame"] else 0.0,
-        label=dict(h_um=cfg["label_h_um"], track=cfg["label_track"],
-                   right_um=cfg["label_right_um"], dy_um=cfg["label_dy_um"],
-                   size_um=[round(1.1 * cfg["label_h_um"] / 0.7, 3), cfg["label_h_um"]],
+        die_frame_um=resolved["die_frame_um"] if resolved["die_frame"] else 0.0,
+        die_half_um=resolved["die_half_um"] if resolved["die_frame"] else 0.0,
+        layout_extent_um=resolved["layout_extent_um"],
+        fits_die=resolved["fits_die"],
+        label=dict(h_um=resolved["label_h_um"], track=resolved["label_track"],
+                   right_um=resolved["label_right_um"], dy_um=resolved["label_dy_um"],
+                   size_um=[round(1.1 * resolved["label_h_um"] / 0.7, 3),
+                            resolved["label_h_um"]],
                    anchor="top-left corner of the array, right-aligned"),
-        numbering="id = row*10 + col, row 0 at the TOP, col 0 at the LEFT",
+        numbering=("id = sequential placement index 0..N-1, row-major; "
+                   "row 0 at the TOP, col 0 at the LEFT"),
         cells_in_layout=ly.cells(),
     )
 
     os.makedirs(out_dir, exist_ok=True)
-    gds = os.path.join(out_dir, cfg["gds_name"])
+    stem = resolved["output_stem"]
+    gds = os.path.join(out_dir, stem + ".gds")
     ly.write(gds)
     summary["gds"] = gds
     summary["gds_bytes"] = os.path.getsize(gds)
-    oas = os.path.join(out_dir, cfg["oas_name"])
+    oas = os.path.join(out_dir, stem + ".oas")
     ly.write(oas)
     summary["oas"] = oas
     summary["oas_bytes"] = os.path.getsize(oas)
+    summary["output_stem"] = stem
 
-    write_lyp(os.path.join(out_dir, cfg["lyp_name"]))
+    write_lyp(os.path.join(out_dir, stem + ".lyp"))
     write_table(os.path.join(out_dir, "patch_table.csv"), table)
     with open(os.path.join(out_dir, "summary.json"), "w", encoding="utf-8",
               newline="\n") as fp:
         json.dump(summary, fp, indent=2)
 
     print("cells in layout      :", ly.cells())
-    print("patches              :", summary["patches"])
+    print("patches              :", summary["patches"], "in",
+          summary["rows"], "x", summary["cols"], "(%d empty slots)" % summary["empty_slots"])
     print("pillars / patch      :", summary["pillars_per_patch_min"], "..",
           summary["pillars_per_patch_max"])
     print("pillars total        :", total)
     print("array field (um)     :", summary["extent_x_um"], "x", summary["extent_y_um"])
     print("chip bbox (um)       :", ["%.3f" % v for v in summary["bbox_um"]])
     print("chip size (um)       :", ["%.3f" % v for v in summary["bbox_size_um"]])
+    print("fits die             :", summary["fits_die"])
     print("gds                  :", gds, "(%d bytes)" % summary["gds_bytes"])
     print("oas                  :", oas, "(%d bytes)" % summary["oas_bytes"])
     return ly, table, summary
@@ -302,38 +265,30 @@ def rename_cells(ly, table, npts):
         ly.rename_cell(idx, name)
 
 
-def add_die_frame(ly, top, cfg, n, pitch_nm):
-    """Thin outline on layer 0/0 that defines the die = the whole 10 x 10 tiling.
+def add_die_frame(ly, top, cfg):
+    """Thin outline on layer 0/0 around the die.
 
-    Since round 2 the die is *decoupled* from the patch pitch: `die_half_um`
-    (default 1000, i.e. the 2 x 2 mm chip of round 1) is used when it is set,
-    otherwise it falls back to the old rule n * pitch / 2.
+    ``die_half_nm`` (derived from ``die_half_um``) is used when set; otherwise the die
+    falls back to the full ``rows x cols`` tiling.
     """
     li = ly.layer(pya.LayerInfo(*pcell.LAYER_FRAME))
     w = int(round(cfg["die_frame_um"] * 1000.0))
-    edge = int(round(float(cfg.get("die_half_um") or 0.0) * 1000.0))
+    edge = int(cfg.get("die_half_nm") or 0)
     if edge <= 0:                                  # legacy rule: die = full tiling
-        edge = int(round(n * pitch_nm / 2.0))
+        edge = int(round(max(cfg["rows"], cfg["cols"]) * cfg["pitch_nm"] / 2.0))
     top.shapes(li).insert(pya.Box(-edge, -edge, edge, -edge + w))
     top.shapes(li).insert(pya.Box(-edge, edge - w, edge, edge))
     top.shapes(li).insert(pya.Box(-edge, -edge + w, -edge + w, edge - w))
     top.shapes(li).insert(pya.Box(edge - w, -edge + w, edge, edge - w))
 
 
-def add_marks(ly, top, cfg, n, pitch_nm):
-    """Fiducials on layer 3/0.
-
-    Round 2 default: ONE 50 x 50 um square centred on the *virtual* patch slot
-    (-1, -1) of the patch grid (row counted from the top), i.e. at (-550, +550) um --
-    just above-left of PATCH_00 and outside the 10 x 10 matrix, because a 50 um square
-    does not fit into the 50 um wide field gap any more.  The former 10 x 10 um centre
-    fiducial is disabled (`mark_centre=False`).
-    """
+def add_marks(ly, top, cfg):
+    """Fiducials on layer 3/0, positioned in the resolved ``rows x cols`` grid."""
     li = ly.layer(pya.LayerInfo(*pcell.LAYER_MARK))
     box = int(round(cfg["mark_size_um"] * 1000.0))
     marks = []
     for (u, v) in cfg["mark_grid"]:
-        cx, cy = grid_to_nm(u, v, n, pitch_nm)
+        cx, cy = spec.grid_to_nm(u, v, cfg["cols"], cfg["rows"], cfg["pitch_nm"])
         top.shapes(li).insert(pya.Box(cx - box // 2, cy - box // 2,
                                       cx + box // 2, cy + box // 2))
         marks.append(dict(kind="square", u=u, v=v, x_nm=cx, y_nm=cy, size_nm=box))

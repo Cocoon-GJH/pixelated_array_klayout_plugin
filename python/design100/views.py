@@ -7,6 +7,8 @@ import os
 
 import pya
 
+from . import spec
+
 #: name -> (width, height) of the exported PNG
 SIZES = {
     "chip": (1600, 1600),
@@ -20,18 +22,24 @@ def build_boxes(ly):
     """Return ``[(name, (x0, y0, x1, y1), width, height), ...]`` for the standard views.
 
     ``ly`` must be a layout containing ``CHIP_DESIGN_100`` with ``PATCH_00`` / ``LBL_00``.
+    The chip view is derived from the top-cell bbox, so the die size may be changed.
     """
-    top = ly.cell("CHIP_DESIGN_100")
+    top = ly.cell(spec.DEFAULT_TOP_CELL)
     if top is None:
-        raise ValueError("layout has no CHIP_DESIGN_100 cell")
+        top = ly.top_cell()
+    if top is None:
+        raise ValueError("layout has no top cell")
 
     insts = {i.cell.name: i for i in top.each_inst()}
     p00 = insts["PATCH_00"].dbbox()          # um
     l00 = insts["LBL_00"].dbbox()
+    bb = top.dbbox()                         # um
+    margin = 5.0
 
     boxes = {
-        # whole chip: 2 x 2 mm die plus a small margin
-        "chip": (-1005.0, -1005.0, 1005.0, 1005.0),
+        # whole chip: top-cell bbox (normally the die) plus a small margin
+        "chip": (bb.left - margin, bb.bottom - margin,
+                 bb.right + margin, bb.top + margin),
         # top-left corner of patch 00 plus its id label
         "patch": (p00.left - 20.0, p00.top - 4.0, p00.left + 10.0, p00.top + 12.0),
         # a handful of individual pillars
