@@ -21,7 +21,7 @@ python/design100/
   build.py                 整片构建：读定义 → GDS/OAS/lyp/csv/summary
   checks.py                参数化校验（默认 20 项），状态 PASS / FAIL / SKIP
   ui.py                    GUI：Tools 单一入口，无窗口时自动降级
-  builder.py               单一模型对话框：设置 → 构建 → 结果操作逐步展开
+  builder.py               单一模型对话框：Preview / Build 幂等 + 结果操作逐步展开
   dialogs.py               单 patch 参数对话框（从 builder 打开；无窗口返回 None）
   views.py                 标准取景框（chip / patch / detail / label）与 PNG 导出
   charts.py                统计图（参数 4 联 + 间隙直方图，matplotlib Agg）
@@ -35,7 +35,7 @@ tests/smoke_ui.py          GUI 模块的 no-op 测试（无窗口时不得报错
 tests/smoke_geometry.py    纯几何单测（12 边柱三种半径模式、柱数规则、编号尺寸，13 项）
 tests/smoke_violations.py  失败必须带几何：坏片（pitch 45 µm）应产生 marker
 tests/smoke_spec.py        定义文本解析与 N / rows / columns 校验
-tests/smoke_gui.py         无窗口 Qt 测试：单一对话框、构建、结果展开、粘贴定义
+tests/smoke_gui.py         无窗口 Qt 测试：单一对话框、Preview/Build 幂等、结果展开、粘贴定义
 tests/run_all.ps1          一次跑完以上 9 个无头测试
 tools/manage_plugin.ps1   本地 Salt 包安装 / 卸载 / 状态检查脚本
 push.ps1                   一条命令设置 origin 并推送（可选）
@@ -133,9 +133,12 @@ Tools ▸ Pixelated Array...
 
 它打开一个模型对话框，按“设置 → 构建 → 结果”逐步展开：
 
-- 初始只显示布局设置（**Patches (N) / Rows / Columns**）、patch definitions 文本框和
-  `Build and show`；`Advanced`（pitch、field size、pillar vertices、radius mode）
+- 初始只显示布局设置（**Patches (N) / Rows / Columns**）、patch definitions 文本框、
+  `Preview` / `Build` 按钮；`Advanced`（pitch、field size、pillar vertices、radius mode）
   默认折叠。
+- **Preview** 是草稿轮次：只在当前视图中显示几何，不写出最终文件，也不展开 Result 区；
+  重复点击会先移除上一次由对话框生成的 layout，再显示新的，因此始终只有一份。
+- **Build** 是最终提交：写出 GDS/OAS/CSV/summary，替换同一份预览 layout，并展开 Result 区。
 - 布局允许 **`rows × columns > N`**（例如 10 个 patch 放在 4 行 × 3 列，行尾留 2 个空槽位）；
   `rows × columns < N` 会在状态行提示无效并拒绝构建。
 - patch definitions 文本框可直接复制粘贴。每行支持：
@@ -143,8 +146,8 @@ Tools ▸ Pixelated Array...
   - 4 列：`idx, Px_nm, Py_nm, R_nm`（按 idx 排序）
   - 逗号、分号或空白分隔；`#` / `//` 注释和可选表头行会被忽略；不允许混用 3 列与 4 列。
   - 构建时取前 N 个定义，并在 GDS 中重新编号为 `00 .. N-1`。
-- **Result 区在构建成功后才会出现**：`Verify`、`Show violations`、`Export views`、
-  `Statistics`。修改任意设置或定义会立即隐藏结果区，避免旧结果误导。
+- **Result 区在 Build 成功后才会出现**：`Verify`、`Show violations`、`Export views`、
+  `Statistics`。修改任意设置、定义或重新 Preview 都会立即隐藏结果区，避免旧结果误导。
 - `Single patch...` 不再是 Tools 顶层入口，仅作为对话框内的次要按钮保留；
   原生参数调整仍通过 `Design100PCells` 的 Instance Properties 完成。
 - 默认配置输出文件名保持不变：`design_100_10x10_pcell.*`；
@@ -154,11 +157,12 @@ Tools ▸ Pixelated Array...
 
 1. 启动 KLayout 后 `Tools` 只有 1 项；**重启 KLayout 后不重复**（幂等）；
 2. 改 N / Rows / Columns → 布局提示和空槽数实时更新；
-3. 粘贴 10 行 `Px, Py, R`（3 列）→ `Build and show` → 视图中出现 10 个 patch，
-   结果区出现且显示 “10 of 10 supplied”；
-4. 点 `Verify` → 状态栏显示 `20 checks, 0 failed, 1 skipped`（无 gdstk 时）；
-5. 修改 N 或定义 → Result 区隐藏；重新构建后操作才再次可用；
-6. `Show violations` / `Export views` / `Statistics` 在构建后的结果区中出现并可产出文件。
+3. 粘贴 10 行 `Px, Py, R`（3 列）→ `Preview` → 视图中出现 10 个 patch，
+   Result 区保持隐藏，且不生成 `out/design_*.gds`；再次 `Preview` 仍只有一份 layout；
+4. 点 `Build` → 结果区出现且显示 “10 of 10 supplied”；再次 `Build` 不会累积第二份 layout；
+5. 点 `Verify` → 状态栏显示 `20 checks, 0 failed, 1 skipped`（无 gdstk 时）；
+6. 修改 N/定义或点 `Preview` → Result 区隐藏，回到草稿态；
+7. `Show violations` / `Export views` / `Statistics` 在 Build 后的结果区中出现并可产出文件。
 
 ## 作为 Salt 包安装（离线）
 

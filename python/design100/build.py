@@ -105,12 +105,14 @@ def grid_to_nm(u, v, cols, rows, pitch_nm):
     return spec.grid_to_nm(u, v, cols, rows, pitch_nm)
 
 
-def build(cfg, table_text=None):
+def build(cfg, table_text=None, write_outputs=True):
     """Build a chip from a configuration.
 
     ``cfg`` accepts the fields of :data:`spec.DEFAULT_CFG`; ``table_text`` overrides the
     patch definitions with pasted text.  The layout is ``rows x cols`` with the first
     ``patches`` definitions placed row-major from the top-left; trailing slots stay empty.
+    With ``write_outputs=False`` only the in-memory layout is built (used by the GUI
+    Preview action); no GDS/OAS/lyp/CSV/summary files are written.
     """
     resolved = spec.resolve_config(cfg, table_text=table_text)
     out_dir = resolved.get("out_dir") or OUT_DIR
@@ -212,23 +214,28 @@ def build(cfg, table_text=None):
         cells_in_layout=ly.cells(),
     )
 
-    os.makedirs(out_dir, exist_ok=True)
     stem = resolved["output_stem"]
-    gds = os.path.join(out_dir, stem + ".gds")
-    ly.write(gds)
-    summary["gds"] = gds
-    summary["gds_bytes"] = os.path.getsize(gds)
-    oas = os.path.join(out_dir, stem + ".oas")
-    ly.write(oas)
-    summary["oas"] = oas
-    summary["oas_bytes"] = os.path.getsize(oas)
     summary["output_stem"] = stem
-
-    write_lyp(os.path.join(out_dir, stem + ".lyp"))
-    write_table(os.path.join(out_dir, "patch_table.csv"), table)
-    with open(os.path.join(out_dir, "summary.json"), "w", encoding="utf-8",
-              newline="\n") as fp:
-        json.dump(summary, fp, indent=2)
+    if write_outputs:
+        os.makedirs(out_dir, exist_ok=True)
+        gds = os.path.join(out_dir, stem + ".gds")
+        ly.write(gds)
+        summary["gds"] = gds
+        summary["gds_bytes"] = os.path.getsize(gds)
+        oas = os.path.join(out_dir, stem + ".oas")
+        ly.write(oas)
+        summary["oas"] = oas
+        summary["oas_bytes"] = os.path.getsize(oas)
+        write_lyp(os.path.join(out_dir, stem + ".lyp"))
+        write_table(os.path.join(out_dir, "patch_table.csv"), table)
+        with open(os.path.join(out_dir, "summary.json"), "w", encoding="utf-8",
+                  newline="\n") as fp:
+            json.dump(summary, fp, indent=2)
+    else:
+        summary["gds"] = None
+        summary["gds_bytes"] = None
+        summary["oas"] = None
+        summary["oas_bytes"] = None
 
     print("cells in layout      :", ly.cells())
     print("patches              :", summary["patches"], "in",
@@ -239,8 +246,9 @@ def build(cfg, table_text=None):
     print("array field (um)     :", summary["extent_x_um"], "x", summary["extent_y_um"])
     print("chip bbox (um)       :", ["%.3f" % v for v in summary["bbox_um"]])
     print("chip size (um)       :", ["%.3f" % v for v in summary["bbox_size_um"]])
-    print("gds                  :", gds, "(%d bytes)" % summary["gds_bytes"])
-    print("oas                  :", oas, "(%d bytes)" % summary["oas_bytes"])
+    if write_outputs:
+        print("gds                  :", gds, "(%d bytes)" % summary["gds_bytes"])
+        print("oas                  :", oas, "(%d bytes)" % summary["oas_bytes"])
     return ly, table, summary
 
 

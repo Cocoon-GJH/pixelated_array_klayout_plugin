@@ -31,7 +31,7 @@ def _connect(widget, event, callback):
 
 
 class ChipBuilderDialog(pya.QDialog):
-    """Modeless builder dialog: settings first, results expand after a build."""
+    """Modeless builder dialog: Preview first, then Build expands the results."""
 
     def __init__(self, parent, main_window, status, error, get_view, out_dir,
                  defaults=None, table_text=None):
@@ -42,6 +42,8 @@ class ChipBuilderDialog(pya.QDialog):
         self._get_view_cb = get_view
         self.out_dir = out_dir
         self._advanced_open = False
+        self._preview_view = None
+        self._preview_layout = None
         self._built_view = None
         self._built_cfg = None
         self._built_text = None
@@ -124,12 +126,14 @@ class ChipBuilderDialog(pya.QDialog):
         self.advanced_group.setLayout(advanced_form)
         self.advanced_group.setVisible(False)
 
-        self.build_btn = pya.QPushButton("Build and show")
+        self.preview_btn = pya.QPushButton("Preview")
+        self.build_btn = pya.QPushButton("Build")
         self.build_btn.setDefault(True)
         self.single_btn = pya.QPushButton("Single patch...")
         self.close_btn = pya.QPushButton("Close")
 
         buttons = pya.QHBoxLayout()
+        buttons.addWidget(self.preview_btn)
         buttons.addWidget(self.build_btn)
         buttons.addWidget(self.single_btn)
         buttons.addStretch()
@@ -176,6 +180,7 @@ class ChipBuilderDialog(pya.QDialog):
         _connect(self.mode_combo, "currentIndexChanged", self._on_config_changed)
         _connect(self.defs_edit, "textChanged", self._on_config_changed)
         _connect(self.advanced_toggle, "clicked", self._toggle_advanced)
+        _connect(self.preview_btn, "clicked", self._on_preview)
         _connect(self.build_btn, "clicked", self._on_build)
         _connect(self.single_btn, "clicked", self._on_single_patch)
         # clicked passes a checked boolean; absorb it before calling reject()
@@ -253,6 +258,34 @@ class ChipBuilderDialog(pya.QDialog):
                                      else "Advanced \u25b8")
         self.adjustSize()
 
+    def _erase_preview_layout(self):
+        """Remove the cellview created by this dialog in the previous preview/build."""
+        view = self._preview_view
+        layout = self._preview_layout
+        self._preview_view = None
+        self._preview_layout = None
+        if view is None or layout is None:
+            return
+        try:
+            for i in range(view.cellviews()):
+                if view.cellview(i).layout() == layout:
+                    view.erase_cellview(i)
+                    break
+        except Exception:
+            pass
+
+    def _show_preview_layout(self, layout):
+        """Show `layout` as the single overwritable preview cellview."""
+        self._erase_preview_layout()
+        view = self._get_view_cb(self.mw)
+        if view is None:
+            return None
+        view.show_layout(layout, True)
+        self._preview_view = view
+        self._preview_layout = layout
+        view.zoom_fit()
+        return view
+
     def _summary_text(self, summary):
         lines = [
             "Built %d patch(es) in %d x %d grid (%d empty slot(s))."
@@ -271,6 +304,23 @@ class ChipBuilderDialog(pya.QDialog):
         self._error_cb(title, str(exc))
 
     # ------------------------------------------------------------------ actions
+    def _on_preview(self, *args):
+        """Draft round: build in memory, overwrite the single preview layout."""
+        try:
+            cfg = self._config()
+            text = self._definition_text()
+            layout, _table, summary = chip_build.build(
+                cfg, table_text=text, write_outputs=False)
+            self._invalidate_result()
+            self._show_preview_layout(layout)
+        except Exception as exc:
+            self._show_error("Pixelated Array: preview failed", exc)
+            return
+        self._status_cb(
+            self.mw,
+            "Pixelated Array preview: %d patch(es), %d pillar(s)"
+            % (summary["patches"], summary["pillars_total"]))
+
     def _on_build(self, *args):
         try:
             resolved, cfg, text = self._resolve_current()
@@ -285,11 +335,7 @@ class ChipBuilderDialog(pya.QDialog):
         self._built_summary = summary
         self._report = None
 
-        view = self._get_view_cb(self.mw)
-        self._built_view = view
-        if view is not None:
-            view.show_layout(layout, True)
-            view.zoom_fit()
+        self._built_view = self._show_preview_layout(layout)
 
         self.result_text.setPlainText(self._summary_text(summary))
         self.result_group.setVisible(True)
