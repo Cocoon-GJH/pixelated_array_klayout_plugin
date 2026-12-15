@@ -4,10 +4,11 @@
 
 This creates a QApplication explicitly (KLayout batch mode has none) and drives the
 modeless ChipBuilderDialog without showing the real main window.  It checks the
-progressive-disclosure contract: result actions are hidden before a build, appear after a
-successful build, and hide again when a setting changes.
+progressive-disclosure contract, the Preview/Build split and the idempotent replacement
+of the single preview cellview.
 """
 import os
+import shutil
 import sys
 import traceback
 
@@ -39,6 +40,7 @@ def main():
         view = pya.LayoutView()
         errors = []
         out_dir = os.path.join(PKG_ROOT, "out", "gui_smoke")
+        shutil.rmtree(out_dir, ignore_errors=True)
         dlg = builder.ChipBuilderDialog(
             None, None,
             status=lambda *a: None,
@@ -60,11 +62,32 @@ def main():
         pump()
         check("layout hint updates", "10 patch(es) in 4 x 3, 2 empty slot(s)" in dlg.layout_hint.text,
               dlg.layout_hint.text)
+        check("preview/build buttons present",
+              dlg.preview_btn.text == "Preview" and dlg.build_btn.text == "Build",
+              (dlg.preview_btn.text, dlg.build_btn.text))
+
+        # Preview: draft only, no files, single cellview, repeated clicks replace it
+        dlg._on_preview()
+        pump()
+        first_preview = view.cellview(0).layout() if view.cellviews() else None
+        check("preview keeps result hidden", not dlg.result_group.isVisible())
+        check("preview does not enable Verify", not dlg.verify_btn.isEnabled())
+        check("preview shows one cellview", view.cellviews() == 1, view.cellviews())
+        check("preview writes no GDS",
+              not os.path.exists(os.path.join(out_dir, "design_10_4x3_pcell.gds")))
+        dlg._on_preview()
+        pump()
+        second_preview = view.cellview(0).layout() if view.cellviews() else None
+        check("repeated preview replaces the layout",
+              view.cellviews() == 1 and first_preview is not None
+              and second_preview is not None and second_preview != first_preview,
+              view.cellviews())
 
         dlg._on_build()
         pump()
         summary = dlg._built_summary
         check("build succeeded", summary is not None and not errors, errors)
+        check("build replaces preview cellview", view.cellviews() == 1, view.cellviews())
         if summary:
             check("build layout N/rows/cols",
                   (summary["patches"], summary["rows"], summary["cols"],
@@ -76,6 +99,12 @@ def main():
             check("verify enabled", dlg.verify_btn.isEnabled())
             check("result text mentions paste count",
                   "Definitions used: 10 of 100 supplied" in dlg.result_text.toPlainText())
+
+        # repeated Build must not accumulate cellviews
+        dlg._on_build()
+        pump()
+        check("repeated build keeps one cellview", view.cellviews() == 1, view.cellviews())
+        check("repeated build keeps result visible", dlg.result_group.isVisible())
 
         dlg._on_verify()
         pump()
@@ -114,6 +143,13 @@ def main():
               summary2 and (summary2["definition_count"], summary2["patches"]))
         check("pasted text result shows 10 of 10",
               "Definitions used: 10 of 10 supplied" in dlg.result_text.toPlainText())
+
+        # Preview after Build returns to draft mode and still keeps one cellview
+        dlg._on_preview()
+        pump()
+        check("preview after build hides result", not dlg.result_group.isVisible())
+        check("preview after build clears built state", dlg._built_summary is None)
+        check("preview after build keeps one cellview", view.cellviews() == 1, view.cellviews())
 
         check("dialog visible before close", dlg.isVisible())
         dlg.close_btn.click()
