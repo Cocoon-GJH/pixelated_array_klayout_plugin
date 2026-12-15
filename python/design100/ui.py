@@ -19,17 +19,6 @@ ACTIONS = (
     ("design100_open", "Pixelated Array...", "_open_builder"),
 )
 
-#: flat entries added by earlier releases; removed when present in an already-open session
-LEGACY_ACTIONS = (
-    "design100_build_chip",
-    "design100_single_patch",
-    "design100_verify",
-    "design100_show_violations",
-    "design100_export_png",
-    "design100_export_views",
-    "design100_statistics",
-)
-
 #: keep the modeless dialog alive for the lifetime of the KLayout session
 _builder_dialog = None
 
@@ -73,13 +62,6 @@ def _status(mw, text, timeout=5000):
         print(text)
 
 
-def _info(title, text):
-    try:
-        pya.QMessageBox.information(None, title, text)
-    except Exception:
-        print("%s: %s" % (title, text))
-
-
 def _error(title, text):
     try:
         pya.QMessageBox.critical(None, title, text)
@@ -101,22 +83,13 @@ def _view_or_new(mw):
 
 # --------------------------------------------------------------------------- menu
 def install_menu_once():
-    """Install the single Tools entry and remove the old flat entries if present.
-
-    Returns True when the menu changed (an item was added or a legacy item removed).
-    """
+    """Install the single Tools entry if missing. Returns True when added."""
     mw = _main_window()
     if mw is None:
         return False
 
     menu = mw.menu()
-    changed = False
-    for legacy in LEGACY_ACTIONS:
-        path = "%s.%s" % (MENU, legacy)
-        if menu.action(path) is not None:
-            menu.delete_item(path)
-            changed = True
-
+    added = False
     for name, title, handler in ACTIONS:
         path = "%s.%s" % (MENU, name)
         if menu.action(path) is not None:
@@ -125,8 +98,8 @@ def install_menu_once():
         action.title = title
         _connect(action, globals()[handler])
         menu.insert_item(MENU + ".end", name, action)
-        changed = True
-    return changed
+        added = True
+    return added
 
 
 # --------------------------------------------------------------------------- actions

@@ -79,12 +79,16 @@ Start-Process C:\Windows\Temp\klayout-install.exe -ArgumentList '/S' -Wait
 ```powershell
 $repo = 'C:\work\pixelated_array_klayout_plugin-main'
 Invoke-WebRequest -Uri 'https://github.com/Cocoon-GJH/pixelated_array_klayout_plugin/archive/refs/heads/main.zip' `
-  -OutFile C:\Windows\Temp\repo.zip -UseBasicParsing      # 实测 58,903 bytes / 28 个文件
+  -OutFile C:\Windows\Temp\repo.zip -UseBasicParsing
 Expand-Archive C:\Windows\Temp\repo.zip -DestinationPath C:\work -Force
 
-# Salt 包 = 含 grain.xml 的目录，整体拷进 KLayout home 的 salt\
-robocopy $repo "$env:USERPROFILE\KLayout\salt\pixelated_array" /E /XD out __pycache__ .git
+# 当前版本使用仓库内的管理脚本（SSM 以 SYSTEM 运行时显式指定 Administrator 的 KLayout home）
+powershell -ExecutionPolicy Bypass -File "$repo\tools\manage_plugin.ps1" -Action install `
+  -KLayoutHome 'C:\Users\Administrator\KLayout'
+# 卸载：同一个脚本改成 -Action uninstall
 ```
+
+Salt 包安装目标为 `KLAYOUT_HOME\salt\pixelated_array`；安装/卸载后需要重启 KLayout。
 
 ## 6. 验证（可直接复现）
 
@@ -93,23 +97,22 @@ $kl = 'C:\Program Files (x86)\KLayout\klayout_app.exe'
 & $kl -v                                   # KLayout 0.30.13
 & $kl -b -r probe.py                       # PYA_IMPORT_OK / PYTHON 3.11.6 / LAYOUT_OK dbu= 0.001
 
-# 7 个无头测试
+# 9 个无头测试
 powershell -ExecutionPolicy Bypass -File "$repo\tests\run_all.ps1" -KLayout $kl
-# -> 6 通过 + 1 项 gds bytes 失败（见 §7，属版本差异，非几何错误）
+# KLayout 0.30.13 上 smoke_build.py 的 gds bytes 硬断言仍可能因版本差异失败（见 §7）
 ```
 
-实测构建结果：**100 patch / 1,400,231 柱 / 228 cells / 2×2 mm**；
-24 项校验 `23 PASS + 1 SKIP`（无 gdstk）。
+实测构建结果：**100 patch / 1,400,231 柱 / 228 cells；不绘制 0/0 die 外框层**；
+20 项校验 `19 PASS + 1 SKIP`（无 gdstk）。
 
 ## 7. 版本与 GDS 字节数（重要）
 
-`tests/smoke_build.py` 里 `gds_bytes=113562` 是在 **KLayout 0.29.4** 上测得的。
-在 **0.30.13** 上同一份几何写出 **113530** 字节（差 32）。原因已定位到字节级：
+`tests/smoke_build.py` 的 `gds_bytes` 是 KLayout 版本敏感的断言。当前版本在
+**KLayout 0.29.4** 下为 **113306** 字节。此前在同一几何上 0.29.4 / 0.30.13 的对照为
+**113562 / 113530**（差 32 字节），原因已定位到字节级：
 
-- 两个文件的几何记录 payload 的 SHA256 **完全相同**
-  （`a4d73111ef4e2df14873e214505a6c8a8900f210d9b644afffda541b59a74d94`）；
-- 差异只在 `PROPVALUE`：0.29.4 写 `P(r_nm)=#l100`，0.30.13 写 `P(r_nm)=#100`；
-  `P(r_nm)=` 恰好 8 字符，3 位数值时 13→12 字符跨过偶数字节补齐，共 16 条 → 16 × 2 = **32 字节**。
+- 差异只在 `PROPVALUE` 前缀：0.29.4 写 `P(r_nm)=#l100`，0.30.13 写 `P(r_nm)=#100`；
+- `P(r_nm)=` 恰好 8 字符，3 位数值时 13→12 字符跨过偶数字节补齐，共 16 条 → 16 × 2 = **32 字节**。
 
 所以：**几何一致，文件大小随 KLayout 版本浮动**，不要把字节数当成跨版本的断言。
 

@@ -13,7 +13,8 @@ Layout rules (see README.md)
      grid; trailing slots stay empty when rows * cols > N,
   4. each field carries an id 00..N-1 (vector font, layer 2/0),
   5. alignment marks sit in the configured virtual patch slots (default (-1,-1)),
-  6. the die outline defaults to 2 x 2 mm and is decoupled from the patch pitch.
+  6. no die-outline layer is drawn; the layout bbox is the extent of the placed
+     arrays, labels and alignment marks.
 
 Run inside KLayout (preferred, that is the tool that owns the PCells):
     klayout -b -r build_design100.py
@@ -173,8 +174,6 @@ def build(cfg, table_text=None):
                           cell=patch, lbl_cell=label))
 
     marks = add_marks(ly, top, resolved) if resolved["marks"] else []
-    if resolved["die_frame"]:
-        add_die_frame(ly, top, resolved)
     rename_cells(ly, table, int(resolved["npts"]))
 
     # ---- report -------------------------------------------------------------------
@@ -203,10 +202,6 @@ def build(cfg, table_text=None):
         marks=len(marks), mark_grid=list(resolved["mark_grid"]),
         mark_size_um=resolved["mark_size_um"],
         mark_positions_um=[[m["x_nm"] / 1000.0, m["y_nm"] / 1000.0] for m in marks],
-        die_frame_um=resolved["die_frame_um"] if resolved["die_frame"] else 0.0,
-        die_half_um=resolved["die_half_um"] if resolved["die_frame"] else 0.0,
-        layout_extent_um=resolved["layout_extent_um"],
-        fits_die=resolved["fits_die"],
         label=dict(h_um=resolved["label_h_um"], track=resolved["label_track"],
                    right_um=resolved["label_right_um"], dy_um=resolved["label_dy_um"],
                    size_um=[round(1.1 * resolved["label_h_um"] / 0.7, 3),
@@ -244,7 +239,6 @@ def build(cfg, table_text=None):
     print("array field (um)     :", summary["extent_x_um"], "x", summary["extent_y_um"])
     print("chip bbox (um)       :", ["%.3f" % v for v in summary["bbox_um"]])
     print("chip size (um)       :", ["%.3f" % v for v in summary["bbox_size_um"]])
-    print("fits die             :", summary["fits_die"])
     print("gds                  :", gds, "(%d bytes)" % summary["gds_bytes"])
     print("oas                  :", oas, "(%d bytes)" % summary["oas_bytes"])
     return ly, table, summary
@@ -263,23 +257,6 @@ def rename_cells(ly, table, npts):
                 pillar_name[idx] = "PILLAR_R%03d_N%02d" % (t["r_nm"], npts)
     for idx, name in pillar_name.items():
         ly.rename_cell(idx, name)
-
-
-def add_die_frame(ly, top, cfg):
-    """Thin outline on layer 0/0 around the die.
-
-    ``die_half_nm`` (derived from ``die_half_um``) is used when set; otherwise the die
-    falls back to the full ``rows x cols`` tiling.
-    """
-    li = ly.layer(pya.LayerInfo(*pcell.LAYER_FRAME))
-    w = int(round(cfg["die_frame_um"] * 1000.0))
-    edge = int(cfg.get("die_half_nm") or 0)
-    if edge <= 0:                                  # legacy rule: die = full tiling
-        edge = int(round(max(cfg["rows"], cfg["cols"]) * cfg["pitch_nm"] / 2.0))
-    top.shapes(li).insert(pya.Box(-edge, -edge, edge, -edge + w))
-    top.shapes(li).insert(pya.Box(-edge, edge - w, edge, edge))
-    top.shapes(li).insert(pya.Box(-edge, -edge + w, -edge + w, edge - w))
-    top.shapes(li).insert(pya.Box(edge - w, -edge + w, edge, edge - w))
 
 
 def add_marks(ly, top, cfg):
@@ -301,7 +278,6 @@ def add_marks(ly, top, cfg):
 def write_lyp(path):
     """Minimal KLayout layer-properties file so the GDS opens with sensible colours."""
     props = [
-        (0, 0, "0/0 DIE OUTLINE", "#C0C0C0", "#C0C0C0", True),
         (1, 0, "1/0 PILLAR (Al)", "#FF4040", "#FF4040", True),
         (2, 0, "2/0 LABEL (id)", "#40A0FF", "#40A0FF", True),
         (3, 0, "3/0 ALIGN MARKS", "#40FF80", "#40FF80", True),

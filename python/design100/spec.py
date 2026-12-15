@@ -30,9 +30,6 @@ DEFAULT_CFG = dict(
     mark_grid=((-1.0, -1.0),),  # virtual patch-slot coordinates
     mark_size_um=50.0,
     mark_centre=False,
-    die_frame=True,
-    die_frame_um=2.0,
-    die_half_um=1000.0,
     out_dir=None,
     output_stem=None,      # derived from patches / rows / cols when None
 )
@@ -215,34 +212,6 @@ def resolve_config(cfg=None, table_text=None):
     base["definition_count"] = len(all_defs)
     base["pitch_nm"] = int(round(pitch_um * 1000.0))
     base["field_nm"] = int(round(field_um * 1000.0))
-    base["die_half_nm"] = int(round(float(base["die_half_um"]) * 1000.0))
     base["top_cell"] = DEFAULT_TOP_CELL
     base["output_stem"] = base.get("output_stem") or output_stem(n, rows, cols)
-
-    # Conservative extents for the GUI warning: patch fields plus alignment marks.
-    half_fields = []
-    for k in range(n):
-        row, col = divmod(k, cols)
-        cx, cy = grid_to_nm(col, row, cols, rows, base["pitch_nm"])
-        half_fields.append((cx, cy))
-    xs, ys = [], []
-    half = base["field_nm"] / 2.0
-    for cx, cy in half_fields:
-        xs += [cx - half, cx + half]
-        ys += [cy - half, cy + half]
-    if base.get("marks"):
-        mh = float(base["mark_size_um"]) * 1000.0 / 2.0
-        for u, v in base["mark_grid"]:
-            cx, cy = grid_to_nm(u, v, cols, rows, base["pitch_nm"])
-            xs += [cx - mh, cx + mh]
-            ys += [cy - mh, cy + mh]
-    if xs:
-        base["layout_extent_um"] = [min(xs) / 1000.0, min(ys) / 1000.0,
-                                    max(xs) / 1000.0, max(ys) / 1000.0]
-    else:
-        base["layout_extent_um"] = [0.0, 0.0, 0.0, 0.0]
-    ext = base["layout_extent_um"]
-    base["fits_die"] = (not base.get("die_frame")) or (
-        max(abs(ext[0]), abs(ext[1]), abs(ext[2]), abs(ext[3]))
-        <= float(base["die_half_um"]) + 1e-6)
     return base

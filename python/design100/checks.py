@@ -3,7 +3,7 @@
 Everything is re-read from the written file (nothing is taken from the builder), so the
 checks also catch a builder that silently produced wrong geometry.
 
-The expected layout (N, rows, cols, pitch, field, die, ...) is resolved from the same
+The expected layout (N, rows, cols, pitch, field, ...) is resolved from the same
 configuration text that was used for the build.  The default is the original 100-patch,
 10 x 10 design; arbitrary N / rows / cols configurations are verified too.
 
@@ -42,10 +42,6 @@ def _um(box):
     """KLayout Box in database units -> (x0, y0, x1, y1) in micron (Marker units)."""
     return (box.left / 1000.0, box.bottom / 1000.0,
             box.right / 1000.0, box.top / 1000.0)
-
-
-def _box_tuple(box):
-    return (box.left, box.bottom, box.right, box.top)
 
 
 def _intersect(a, b):
@@ -111,11 +107,6 @@ def _label_bbox(text, height_nm, track):
     return max(xs) - min(xs), max(ys) - min(ys)
 
 
-def read_input_table(path):
-    """Compatibility helper: ``{idx: (px, py, r)}`` from a definition file."""
-    return {idx: (px, py, r) for idx, px, py, r in spec.read_table(path)}
-
-
 def run(gds, csv_path=None, report_path=None, cfg=None, table_text=None):
     """Re-read `gds`, run every check and return the summary dict from `summary()`.
 
@@ -145,8 +136,6 @@ def run(gds, csv_path=None, report_path=None, cfg=None, table_text=None):
     label_track = float(resolved["label_track"])
     label_right_nm = int(round(float(resolved["label_right_um"]) * 1000.0))
     label_dy_nm = int(round(float(resolved["label_dy_um"]) * 1000.0))
-    die_half_nm = resolved["die_half_nm"] if resolved["die_frame"] else 0
-    die_frame_nm = int(round(float(resolved["die_frame_um"]) * 1000.0))
     mark_size_nm = int(round(float(resolved["mark_size_um"]) * 1000.0))
 
     ly = pya.Layout()
@@ -163,22 +152,10 @@ def run(gds, csv_path=None, report_path=None, cfg=None, table_text=None):
           top.name if top else "")
 
     layers = {ly.get_info(li) for li in ly.layer_indexes()}
-    want = {pya.LayerInfo(0, 0), pya.LayerInfo(1, 0), pya.LayerInfo(2, 0),
-            pya.LayerInfo(3, 0)}
-    check("layers 0/0 (die), 1/0 (pillar), 2/0 (label), 3/0 (mark)",
+    want = {pya.LayerInfo(1, 0), pya.LayerInfo(2, 0), pya.LayerInfo(3, 0)}
+    check("layers 1/0 (pillar), 2/0 (label), 3/0 (mark)",
           {str(l) for l in layers} == {str(l) for l in want},
           ", ".join(sorted(str(l) for l in layers)))
-
-    bb = top.bbox()
-    if resolved["die_frame"]:
-        fits = (bb.left >= -die_half_nm and bb.bottom >= -die_half_nm and
-                bb.right <= die_half_nm and bb.top <= die_half_nm)
-        check("layout fits inside the die frame", fits,
-              "%d x %d nm" % (bb.width(), bb.height()),
-              geom=[_um(bb)])
-    else:
-        check("die frame disabled", True, "layout bbox %d x %d nm"
-              % (bb.width(), bb.height()))
 
     # ---------------- patch cells and their array instances ------------------------
     insts = list(top.each_inst())
@@ -350,17 +327,6 @@ def run(gds, csv_path=None, report_path=None, cfg=None, table_text=None):
           % (label_right_nm, label_dy_nm),
           not pos_bad, "; ".join(pos_bad[:3]))
 
-    if resolved["die_frame"]:
-        outer_left = outer_bottom = -die_half_nm
-        outer_right = outer_top = die_half_nm
-    else:
-        outer_left, outer_bottom, outer_right, outer_top = bb.left, bb.bottom, bb.right, bb.top
-    lbl_out = [i.cell.name for i in label_insts
-               if i.bbox().left < outer_left or i.bbox().right > outer_right or
-               i.bbox().bottom < outer_bottom or i.bbox().top > outer_top]
-    check("labels inside the chip outline", not lbl_out, "%d outside" % len(lbl_out),
-          geom=[_um(i.bbox()) for i in label_insts if i.cell.name in lbl_out])
-
     # ---------------- marks --------------------------------------------------------
     mark_shapes = []
     for li in ly.layer_indexes():
@@ -383,25 +349,6 @@ def run(gds, csv_path=None, report_path=None, cfg=None, table_text=None):
     check("no fiducial overlaps a pillar array",
           not any(pya.Box(*b).overlaps(bx) for b in actual_marks for bx in boxes.values()),
           "%d mark(s) checked" % len(actual_marks))
-
-    # ---------------- die outline ---------------------------------------------------
-    frame = []
-    for li in ly.layer_indexes():
-        if str(ly.get_info(li)) == "0/0":
-            frame = [s.box for s in top.shapes(li).each() if s.is_box()]
-    if resolved["die_frame"]:
-        edge = die_half_nm
-        w = die_frame_nm
-        expected_frame = sorted([(-edge, -edge, edge, -edge + w),
-                                 (-edge, edge - w, edge, edge),
-                                 (-edge, -edge + w, -edge + w, edge - w),
-                                 (edge - w, -edge + w, edge, edge - w)])
-        actual_frame = sorted(_box_tuple(b) for b in frame)
-        check("die outline = %.1f um frame on 0/0, %d x %d nm"
-              % (resolved["die_frame_um"], 2 * edge, 2 * edge),
-              actual_frame == expected_frame, "%d boxes" % len(frame))
-    else:
-        check("die frame disabled", len(frame) == 0, "%d boxes" % len(frame))
 
     # ---------------- pillar budget -------------------------------------------------
     total = sum(geometry.pillar_count(field_nm, px) * geometry.pillar_count(field_nm, py)

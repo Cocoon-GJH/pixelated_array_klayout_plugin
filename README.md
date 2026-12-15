@@ -2,11 +2,11 @@
 
 KLayout PCell 库 + 整片构建器，用于 `design_100` 像素化阵列 EBL 测试芯片：
 默认 100 个阵列按 10 × 10 排列（每个阵列是一片 12 边柱的规则阵列 AREF），
-布局也支持显式指定 N / rows / columns（允许行尾留空槽位）；两位编号、一个对准方块、
-2 × 2 mm die 边框，输出 GDS/OASIS。
+布局也支持显式指定 N / rows / columns（允许行尾留空槽位）；带矢量编号和对准方块，
+输出 GDS/OASIS，不绘制 0/0 die 外框。
 
-本仓库按 [docs/DESIGN.md](docs/DESIGN.md)（方案 C 开发文档，仓库外 `../../docs/design100_klayout_plugin_plan.md`
-的镜像）组织，最终形态是一个 **KLayout Salt 包**：装进 KLayout 后在 GUI 里提供 PCell 库与菜单。
+本仓库是一个 **KLayout Salt 包**：装进 KLayout 后在 GUI 里提供 PCell 库与单个
+`Tools ▸ Pixelated Array...` 入口。
 
 ## 结构
 
@@ -19,7 +19,7 @@ python/design100/
   font.py                  矢量数字字体（取自参考 GDS）
   spec.py                  共享配置、粘贴文本解析、N/rows/cols 校验与派生命名
   build.py                 整片构建：读定义 → GDS/OAS/lyp/csv/summary
-  checks.py                参数化校验（默认 23 项），状态 PASS / FAIL / SKIP
+  checks.py                参数化校验（默认 20 项），状态 PASS / FAIL / SKIP
   ui.py                    GUI：Tools 单一入口，无窗口时自动降级
   builder.py               单一模型对话框：设置 → 构建 → 结果操作逐步展开
   dialogs.py               单 patch 参数对话框（从 builder 打开；无窗口返回 None）
@@ -63,7 +63,7 @@ klayout -b -r tests\smoke_build.py
 PASS  patches    got=100 want=100
 PASS  pillars    got=1400231 want=1400231
 PASS  cells      got=228 want=228
-PASS  gds bytes  got=113562 want=113562
+PASS  gds bytes  got=113306 want=113306
 smoke: 0 failed
 ```
 
@@ -72,22 +72,21 @@ smoke: 0 failed
 ## 校验
 
 ```powershell
-# A) KLayout 自带 Python（没有 gdstk）→ 22 PASS + 1 SKIP
+# A) KLayout 自带 Python（没有 gdstk）→ 19 PASS + 1 SKIP
 klayout -b -r tests\smoke_checks.py
 
-# B) 项目 venv（装了 gdstk 0.30.14）→ 23 PASS
+# B) 项目 venv（装了 gdstk 0.30.14）→ 20 PASS
 python tests\smoke_checks.py
 ```
 
 两种解释器的差异只体现在第三方交叉校验那一项：
 
 ```
-A: 23 checks, 0 failed, 1 skipped      # SKIP 不算通过，也不影响 ok
-B: 23 checks, 0 failed, 0 skipped
+A: 20 checks, 0 failed, 1 skipped      # SKIP 不算通过，也不影响 ok
+B: 20 checks, 0 failed, 0 skipped
 ```
 
-`SKIP` 是刻意设计的：旧脚本在没装 gdstk 时会打印 `PASS`，产生「全绿」的假象。
-现在缺依赖一律 `SKIP`；文件读不开则直接 `FAIL` 并停止后续检查。
+缺依赖一律 `SKIP`；文件读不开则直接 `FAIL` 并停止后续检查。
 
 失败项还会带上**几何**，供 GUI 用 Marker 高亮：
 
@@ -95,7 +94,7 @@ B: 23 checks, 0 failed, 0 skipped
 rep["markers"]     # [{"name": ..., "detail": ..., "geom": [(x0, y0, x1, y1), ...]}]
 ```
 
-目前会输出几何的检查：间隙越界、阵列重叠、标签压阵列、标签出边框、对准标记位置。
+目前会输出几何的检查：间隙越界、阵列重叠、标签压阵列、对准标记位置。
 在 KLayout 里打开 `Tools ▸ Pixelated Array...`，构建后点 `Verify` 再点
 `Show violations` 即把它们画在版面上。
 
@@ -115,7 +114,7 @@ klayout -b -r tests\smoke_visuals.py
 
 | 文件 | 内容 | 尺寸 |
 |---|---|---|
-| `view_chip.png` | 全片（2×2 mm、10×10 阵列、编号、方块） | 1600×1600 |
+| `view_chip.png` | 全片布局（按 top-cell bbox 取景，默认 10×10 阵列、编号、方块） | 1600×1600 |
 | `view_patch.png` | 单个阵列左上角 + 编号 | 1200×640 |
 | `view_detail.png` | 若干 12 边柱 | 1200×1200 |
 | `view_label.png` | 两位编号（像素级） | 1350×900 |
@@ -135,11 +134,10 @@ Tools ▸ Pixelated Array...
 它打开一个模型对话框，按“设置 → 构建 → 结果”逐步展开：
 
 - 初始只显示布局设置（**Patches (N) / Rows / Columns**）、patch definitions 文本框和
-  `Build and show`；`Advanced`（pitch、field size、die half-size、pillar vertices、
-  radius mode）默认折叠。
+  `Build and show`；`Advanced`（pitch、field size、pillar vertices、radius mode）
+  默认折叠。
 - 布局允许 **`rows × columns > N`**（例如 10 个 patch 放在 4 行 × 3 列，行尾留 2 个空槽位）；
-  `rows × columns < N` 会在状态行提示无效并拒绝构建。die 不够大时会显示 warning，
-  可在 Advanced 中调整。
+  `rows × columns < N` 会在状态行提示无效并拒绝构建。
 - patch definitions 文本框可直接复制粘贴。每行支持：
   - 3 列：`Px_nm, Py_nm, R_nm`
   - 4 列：`idx, Px_nm, Py_nm, R_nm`（按 idx 排序）
@@ -158,13 +156,13 @@ Tools ▸ Pixelated Array...
 2. 改 N / Rows / Columns → 布局提示和空槽数实时更新；
 3. 粘贴 10 行 `Px, Py, R`（3 列）→ `Build and show` → 视图中出现 10 个 patch，
    结果区出现且显示 “10 of 10 supplied”；
-4. 点 `Verify` → 状态栏显示 `23 checks, 0 failed, 1 skipped`（无 gdstk 时）；
+4. 点 `Verify` → 状态栏显示 `20 checks, 0 failed, 1 skipped`（无 gdstk 时）；
 5. 修改 N 或定义 → Result 区隐藏；重新构建后操作才再次可用；
 6. `Show violations` / `Export views` / `Statistics` 在构建后的结果区中出现并可产出文件。
 
 ## 作为 Salt 包安装（离线）
 
-### 用脚本安装 / 卸载（推荐）
+### 用脚本安装 / 卸载
 
 在仓库根目录执行：
 
@@ -183,22 +181,6 @@ powershell -ExecutionPolicy Bypass -File tools\manage_plugin.ps1 -Action uninsta
 - `-KLayoutHome <dir>` 可指定其他 KLayout home（例如测试目录）；`-Force` 允许在 KLayout 运行时继续。
 - 安装或卸载后需要重启 KLayout。`-Action status` 会报告是否已安装、版本，以及是否与当前仓库源文件一致。
 - 安装时自动忽略 `.git`、`out`、`__pycache__` 以及 `*.gds` / `*.oas` 等生成物。
-
-### 手动安装
-
-1. 把整个仓库目录拷到 KLayout 的包目录：
-
-   ```
-   C:\Users\<you>\KLayout\salt\pixelated_array\
-   ```
-
-   注意 KLayout 的 **home** 是 `%USERPROFILE%\KLayout`，而 `%APPDATA%\KLayout` 只是程序安装目录。
-
-2. 重启 KLayout。`pymacros/design100.lym` 会 autorun 注册 `Design100PCells`，
-   `File ▸ Browse Libraries` 里即可看到；PCell 参数在实例属性面板里可直接改。
-
-> 开发期不想反复拷包：用 `klayout -j <本仓库路径>` 启动，把仓库挂成 macro project，
-> 改完代码重启 KLayout 即可（KLayout 没有 Python 热重载）。
 
 ### 仓库自包含性
 
@@ -250,18 +232,8 @@ C) 删除 salt\pixelated_array 后
 
 完整流程、价格与踩坑见 [docs/AWS_WINDOWS_SETUP.md](docs/AWS_WINDOWS_SETUP.md)：
 唯一推荐实例类型 `m7i-flex.large`；KLayout 0.30.13 + 内置 Python 3.11.6；
-插件以 GitHub ZIP 下载后整体拷进 `KLAYOUT_HOME\salt\pixelated_array`。
-
-## 状态
-
-| 里程碑（开发文档 §10） | 状态 |
-|---|---|
-| M0 `checks.py` 移植 + 假绿灯修复（gdstk → SKIP） | **已完成**：无 gdstk 时 `23 checks, 0 failed, 1 skipped`；缺失文件 `FAIL` |
-| M1 逻辑内聚：`geometry` / `pcell` / `build` 入包 | **已完成**，冒烟测试与参考版 GDS 逐字节一致（**KLayout 0.29.4**）；0.30.13 下几何一致、文件多出 32 字节属性前缀差异 |
-| M2 GUI 外壳：单入口 / 单对话框 / 渐进披露 | **已完成**：`Tools ▸ Pixelated Array...` 唯一菜单；`builder.py` 中布局 N/rows/cols、粘贴定义、Advanced 折叠、构建后结果区；`smoke_gui.py` 自动化验证，真实窗口的点击观感仍需人工确认 |
-| M3 可视化：Marker / 报告对话框 / 统计图 | **已完成**：统计图 + 标准视图 + 失败几何 Marker + 校验报告对话框（`checks.format_report` 纯函数可测） |
-| M4 打包：`salt\` 安装与卸载验证 | **已完成**：真实 home 上装/卸通过（`sys.path` 注入、宏注册、卸载无残留）；GUI 启动 autorun 的外观待人工看一眼 |
-| M5 分发：GitHub + Salt 源 | **已完成**：仓库已发布到 <https://github.com/Cocoon-GJH/pixelated_array_klayout_plugin>；Salt 源未做 |
+插件源码下载后，在仓库根目录运行 `tools\manage_plugin.ps1 -Action install` 安装到
+`KLAYOUT_HOME\salt\pixelated_array`；卸载使用同脚本的 `-Action uninstall`。
 
 ## 发布到 GitHub
 

@@ -51,7 +51,7 @@ class ChipBuilderDialog(pya.QDialog):
 
         values = dict(
             patches=100, rows=10, cols=10,
-            pitch_um=100.0, field_um=50.0, die_half_um=1000.0,
+            pitch_um=100.0, field_um=50.0,
             npts=12, r_mode="inscribed",
         )
         values.update(defaults or {})
@@ -107,11 +107,6 @@ class ChipBuilderDialog(pya.QDialog):
         self.field_spin.setDecimals(3)
         self.field_spin.setSuffix(" um")
         self.field_spin.setValue(float(values["field_um"]))
-        self.die_spin = pya.QDoubleSpinBox()
-        self.die_spin.setRange(1.0, 100000.0)
-        self.die_spin.setDecimals(3)
-        self.die_spin.setSuffix(" um")
-        self.die_spin.setValue(float(values["die_half_um"]))
         self.npts_spin = pya.QSpinBox()
         self.npts_spin.setRange(3, 64)
         self.npts_spin.setValue(int(values["npts"]))
@@ -124,7 +119,6 @@ class ChipBuilderDialog(pya.QDialog):
         advanced_form = pya.QFormLayout()
         advanced_form.addRow("Pitch", self.pitch_spin)
         advanced_form.addRow("Field size", self.field_spin)
-        advanced_form.addRow("Die half-size", self.die_spin)
         advanced_form.addRow("Pillar vertices", self.npts_spin)
         advanced_form.addRow("Radius mode", self.mode_combo)
         self.advanced_group.setLayout(advanced_form)
@@ -178,7 +172,6 @@ class ChipBuilderDialog(pya.QDialog):
         _connect(self.cols_spin, "valueChanged", self._on_config_changed)
         _connect(self.pitch_spin, "valueChanged", self._on_config_changed)
         _connect(self.field_spin, "valueChanged", self._on_config_changed)
-        _connect(self.die_spin, "valueChanged", self._on_config_changed)
         _connect(self.npts_spin, "valueChanged", self._on_config_changed)
         _connect(self.mode_combo, "currentIndexChanged", self._on_config_changed)
         _connect(self.defs_edit, "textChanged", self._on_config_changed)
@@ -203,7 +196,6 @@ class ChipBuilderDialog(pya.QDialog):
             cols=self.cols_spin.value,
             pitch_um=self.pitch_spin.value,
             field_um=self.field_spin.value,
-            die_half_um=self.die_spin.value,
             npts=self.npts_spin.value,
             r_mode=str(self.mode_combo.currentText),
             out_dir=self.out_dir,
@@ -272,9 +264,6 @@ class ChipBuilderDialog(pya.QDialog):
                                             summary["bbox_size_um"][1]),
             "GDS: %s (%d bytes)." % (summary["gds"], summary["gds_bytes"]),
         ]
-        if summary.get("die_half_um") and not summary.get("fits_die", True):
-            lines.append("Warning: the layout extends beyond the die frame; "
-                         "increase Die half-size in Advanced if that is not intended.")
         return "\n".join(lines)
 
     def _show_error(self, title, exc):

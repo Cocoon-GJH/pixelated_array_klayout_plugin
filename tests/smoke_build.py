@@ -5,7 +5,7 @@ Run it with KLayout (that is the interpreter that owns the PCells):
     klayout -b -r tests/smoke_build.py
 
 It writes into ``<repo>/out`` and fails (non-zero exit) if the result deviates from the
-reference numbers of the design (1 400 231 pillars, 113 562 byte GDS).
+reference numbers of the design (1 400 231 pillars, 113 306 byte GDS on KLayout 0.29.4).
 """
 import os
 import sys
@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(PKG_ROOT, "python"))
 import design100                                       # noqa: E402
 from design100 import build as chip_build              # noqa: E402
 
-EXPECTED = dict(pillars=1400231, gds_bytes=113562, patches=100, cells=228)
+EXPECTED = dict(pillars=1400231, gds_bytes=113306, patches=100, cells=228)
 
 
 def main():

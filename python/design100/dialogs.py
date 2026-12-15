@@ -1,4 +1,4 @@
-"""Qt dialogs for the GUI actions.
+"""Single-patch parameter dialog, opened from the main Pixelated Array dialog.
 
 Only meaningful inside the KLayout application: without a main window (``klayout -b`` or
 plain Python) :func:`ask_patch_params` returns ``None`` instead of creating widgets.
@@ -108,36 +108,3 @@ def ask_patch_params(parent=None, defaults=None):
     except Exception as exc:                    # never let a dialog break the session
         print("design_100: parameter dialog failed: %s" % exc)
     return None
-
-
-def show_report(report, parent=None, title="design_100 verification"):
-    """Show the verification report in a scrollable dialog.
-
-    Returns True if a dialog was shown; False without a GUI (the caller then falls back
-    to the status bar / console).
-    """
-    if not _has_gui():
-        return False
-    try:
-        from . import checks                    # local import keeps this module light
-
-        dlg = pya.QDialog(parent)
-        dlg.setWindowTitle(title)
-        dlg.resize(760, 560)
-
-        view = pya.QTextEdit()
-        view.setPlainText(checks.format_report(report))
-        view.setReadOnly(True)
-
-        close = pya.QPushButton("Close")
-        _connect(close, "clicked", dlg.accept)
-
-        box = pya.QVBoxLayout()
-        box.addWidget(view)
-        box.addWidget(close)
-        dlg.setLayout(box)
-        dlg.exec_()
-        return True
-    except Exception as exc:
-        print("design_100: report dialog failed: %s" % exc)
-        return False

@@ -22,7 +22,8 @@ def build_boxes(ly):
     """Return ``[(name, (x0, y0, x1, y1), width, height), ...]`` for the standard views.
 
     ``ly`` must be a layout containing ``CHIP_DESIGN_100`` with ``PATCH_00`` / ``LBL_00``.
-    The chip view is derived from the top-cell bbox, so the die size may be changed.
+    The chip view is derived from the top-cell bbox, so it follows the placed arrays,
+    labels and alignment marks.
     """
     top = ly.cell(spec.DEFAULT_TOP_CELL)
     if top is None:
@@ -37,7 +38,7 @@ def build_boxes(ly):
     margin = 5.0
 
     boxes = {
-        # whole chip: top-cell bbox (normally the die) plus a small margin
+        # whole chip: top-cell bbox plus a small margin
         "chip": (bb.left - margin, bb.bottom - margin,
                  bb.right + margin, bb.top + margin),
         # top-left corner of patch 00 plus its id label

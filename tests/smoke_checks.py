@@ -1,7 +1,7 @@
 """Headless check test: build the chip, then run the packaged verification.
 
-    klayout -b -r tests/smoke_checks.py      # 23 PASS + 1 SKIP (no gdstk in KLayout Python)
-    python  tests/smoke_checks.py            # 24 PASS          (with gdstk installed)
+    klayout -b -r tests/smoke_checks.py      # 19 PASS + 1 SKIP (no gdstk in KLayout Python)
+    python  tests/smoke_checks.py            # 20 PASS          (with gdstk installed)
 
 Exit code 0 = no failed checks (SKIP is allowed).
 """
