@@ -37,6 +37,7 @@ tests/smoke_violations.py  失败必须带几何：坏片（pitch 45 µm）应�
 tests/smoke_spec.py        定义文本解析与 N / rows / columns 校验
 tests/smoke_gui.py         无窗口 Qt 测试：单一对话框、构建、结果展开、粘贴定义
 tests/run_all.ps1          一次跑完以上 9 个无头测试
+tools/manage_plugin.ps1   本地 Salt 包安装 / 卸载 / 状态检查脚本
 push.ps1                   一条命令设置 origin 并推送（可选）
 ```
 
@@ -163,6 +164,28 @@ Tools ▸ Pixelated Array...
 
 ## 作为 Salt 包安装（离线）
 
+### 用脚本安装 / 卸载（推荐）
+
+在仓库根目录执行：
+
+```powershell
+# 查看本地安装状态（默认 KLayout home 为 %USERPROFILE%\KLayout）
+powershell -ExecutionPolicy Bypass -File tools\manage_plugin.ps1 -Action status
+
+# 安装 / 覆盖安装
+powershell -ExecutionPolicy Bypass -File tools\manage_plugin.ps1 -Action install
+
+# 卸载
+powershell -ExecutionPolicy Bypass -File tools\manage_plugin.ps1 -Action uninstall
+```
+
+- 脚本只操作 `<KLayout home>\salt\pixelated_array`，不会删除其他 Salt 包或 KLayout 配置。
+- `-KLayoutHome <dir>` 可指定其他 KLayout home（例如测试目录）；`-Force` 允许在 KLayout 运行时继续。
+- 安装或卸载后需要重启 KLayout。`-Action status` 会报告是否已安装、版本，以及是否与当前仓库源文件一致。
+- 安装时自动忽略 `.git`、`out`、`__pycache__` 以及 `*.gds` / `*.oas` 等生成物。
+
+### 手动安装
+
 1. 把整个仓库目录拷到 KLayout 的包目录：
 
    ```
@@ -188,10 +211,10 @@ Tools ▸ Pixelated Array...
 KLayout 支持用 `KLAYOUT_HOME` 改 home，所以可以在工作区内模拟一次安装：
 
 ```powershell
-$home = Join-Path $env:TEMP 'klhome'
-# 把仓库（不含 .git / out）拷到 $home\salt\pixelated_array
-$env:KLAYOUT_HOME = $home
-klayout -b -rm "$home\salt\pixelated_array\pymacros\design100.lym" -r check.py
+$testKlHome = Join-Path $env:TEMP 'klhome'
+# 把仓库（不含 .git / out）拷到 $testKlHome\salt\pixelated_array
+$env:KLAYOUT_HOME = $testKlHome
+klayout -b -rm "$testKlHome\salt\pixelated_array\pymacros\design100.lym" -r check.py
 ```
 
 实测结果：
