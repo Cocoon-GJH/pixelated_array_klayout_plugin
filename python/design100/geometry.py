@@ -16,7 +16,6 @@ from . import font
 LAYER_PILLAR = (1, 0)      # metal pillars (Al)
 LAYER_LABEL = (2, 0)       # patch id labels, vector font polygons
 LAYER_MARK = (3, 0)        # alignment / fiducial marks
-LAYER_FRAME = (0, 0)       # die outline (thin frame, keeps the 2 x 2 mm die defined)
 
 DBU = 0.001                # 1 nm database unit
 

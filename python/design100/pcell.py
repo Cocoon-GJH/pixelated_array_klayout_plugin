@@ -25,7 +25,7 @@ except ImportError:        # plain CPython with the `klayout` pip package
     import klayout.db as pya
 
 from .geometry import (DBU, LAYER_PILLAR, LAYER_LABEL, LAYER_MARK,
-                       LAYER_FRAME, R_MODES, pillar_points, pillar_count,
+                       R_MODES, pillar_points, pillar_count,
                        to_polygon, label_points)
 
 # ------------------------------------------------------------------------------------

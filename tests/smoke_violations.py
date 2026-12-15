@@ -23,11 +23,11 @@ def main():
 
     # --- good chip: no failures, no markers -------------------------------------
     good_gds = os.path.join(out_dir, "design_100_10x10_pcell.gds")
+    good_cfg = dict(chip_build.CFG)
+    good_cfg["out_dir"] = out_dir
     if not os.path.exists(good_gds):
-        cfg = dict(chip_build.CFG)
-        cfg["out_dir"] = out_dir
-        chip_build.build(cfg)
-    good = checks.run(good_gds, CSV)
+        chip_build.build(good_cfg)
+    good = checks.run(good_gds, CSV, cfg=good_cfg)
     print("good  : failed=%d skipped=%d markers=%d"
           % (len(good["failed"]), len(good["skipped"]), len(good["markers"])))
 
@@ -36,7 +36,7 @@ def main():
     cfg["pitch_um"] = 45.0
     cfg["out_dir"] = os.path.join(out_dir, "broken")
     _ly, _table, summary = chip_build.build(cfg)
-    bad = checks.run(summary["gds"], CSV)
+    bad = checks.run(summary["gds"], CSV, cfg=cfg)
     print("broken: failed=%d skipped=%d markers=%d"
           % (len(bad["failed"]), len(bad["skipped"]), len(bad["markers"])))
     for marker in bad["markers"][:4]:
