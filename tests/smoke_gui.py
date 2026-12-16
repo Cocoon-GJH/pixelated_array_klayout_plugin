@@ -16,13 +16,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PKG_ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(PKG_ROOT, "python"))
 
-import pya                                             # noqa: E402
+import klayout.lay as klay                             # noqa: E402
+from klayout import QtWidgets as qw                    # noqa: E402
 
 
 def main():
     qapp = None
-    if pya.Application.instance().main_window() is None:
-        qapp = pya.QApplication([])
+    if klay.Application.instance().main_window() is None:
+        qapp = qw.QApplication([])
     import design100                                   # noqa: E402
     from design100 import builder, ui                  # noqa: E402
 
@@ -37,7 +38,7 @@ def main():
             qapp.processEvents()
 
     try:
-        view = pya.LayoutView()
+        view = klay.LayoutView()
         errors = []
         out_dir = os.path.join(PKG_ROOT, "out", "gui_smoke")
         shutil.rmtree(out_dir, ignore_errors=True)

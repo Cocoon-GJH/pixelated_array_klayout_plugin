@@ -10,7 +10,7 @@ revealed only after a successful build.
 """
 import os
 
-import pya
+import klayout.lay as klay
 
 MENU = "tools_menu"
 
@@ -36,7 +36,7 @@ def out_dir():
 
 def _main_window():
     try:
-        return pya.Application.instance().main_window()
+        return klay.Application.instance().main_window()
     except Exception:                    # not running inside the GUI
         return None
 
@@ -64,7 +64,8 @@ def _status(mw, text, timeout=5000):
 
 def _error(title, text):
     try:
-        pya.QMessageBox.critical(None, title, text)
+        from klayout import QtWidgets
+        QtWidgets.QMessageBox.critical(None, title, text)
     except Exception:
         print("ERROR %s: %s" % (title, text))
 
@@ -94,7 +95,7 @@ def install_menu_once():
         path = "%s.%s" % (MENU, name)
         if menu.action(path) is not None:
             continue
-        action = pya.Action()
+        action = klay.Action()
         action.title = title
         _connect(action, globals()[handler])
         menu.insert_item(MENU + ".end", name, action)

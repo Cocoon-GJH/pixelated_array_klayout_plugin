@@ -7,7 +7,9 @@ revealed only after the user opens Advanced or finishes a successful build.
 """
 import os
 
-import pya
+import klayout.db as kdb
+import klayout.lay as klay
+from klayout import QtWidgets as qw
 
 from . import build as chip_build
 from . import checks
@@ -30,7 +32,7 @@ def _connect(widget, event, callback):
         return False
 
 
-class ChipBuilderDialog(pya.QDialog):
+class ChipBuilderDialog(qw.QDialog):
     """Modeless builder dialog: Preview first, then Build expands the results."""
 
     def __init__(self, parent, main_window, status, error, get_view, out_dir,
@@ -62,20 +64,20 @@ class ChipBuilderDialog(pya.QDialog):
         self.setWindowTitle("Pixelated Array")
         self.setModal(False)
 
-        self.layout_group = pya.QGroupBox("Layout")
-        self.n_spin = pya.QSpinBox()
+        self.layout_group = qw.QGroupBox("Layout")
+        self.n_spin = qw.QSpinBox()
         self.n_spin.setRange(1, 1000)
         self.n_spin.setValue(int(values["patches"]))
-        self.rows_spin = pya.QSpinBox()
+        self.rows_spin = qw.QSpinBox()
         self.rows_spin.setRange(1, 1000)
         self.rows_spin.setValue(int(values["rows"]))
-        self.cols_spin = pya.QSpinBox()
+        self.cols_spin = qw.QSpinBox()
         self.cols_spin.setRange(1, 1000)
         self.cols_spin.setValue(int(values["cols"]))
-        self.layout_hint = pya.QLabel("")
+        self.layout_hint = qw.QLabel("")
         self.layout_hint.setWordWrap(True)
 
-        layout_form = pya.QFormLayout()
+        layout_form = qw.QFormLayout()
         layout_form.addRow("Patches (N)", self.n_spin)
         layout_form.addRow("Rows", self.rows_spin)
         layout_form.addRow("Columns", self.cols_spin)
@@ -83,44 +85,44 @@ class ChipBuilderDialog(pya.QDialog):
         self.layout_group.setLayout(layout_form)
         self.layout_group.setMinimumWidth(320)
 
-        self.defs_group = pya.QGroupBox("Patch definitions")
-        self.defs_help = pya.QLabel(
+        self.defs_group = qw.QGroupBox("Patch definitions")
+        self.defs_help = qw.QLabel(
             "One patch per line: Px_nm, Py_nm, R_nm (optional leading idx). "
             "Comma, semicolon or whitespace separated; # or // comments are ignored.")
         self.defs_help.setWordWrap(True)
-        self.defs_edit = pya.QTextEdit()
+        self.defs_edit = qw.QTextEdit()
         self.defs_edit.setPlainText(text)
         self.defs_edit.setReadOnly(False)
         self.defs_edit.setAcceptRichText(False)
         self.defs_edit.setMinimumHeight(180)
-        defs_box = pya.QVBoxLayout()
+        defs_box = qw.QVBoxLayout()
         defs_box.addWidget(self.defs_help)
         defs_box.addWidget(self.defs_edit)
         self.defs_group.setLayout(defs_box)
         self.defs_group.setMinimumWidth(600)
 
-        self.advanced_toggle = pya.QPushButton("Advanced \u25b8")
-        self.advanced_group = pya.QGroupBox("Advanced")
-        self.pitch_spin = pya.QDoubleSpinBox()
+        self.advanced_toggle = qw.QPushButton("Advanced \u25b8")
+        self.advanced_group = qw.QGroupBox("Advanced")
+        self.pitch_spin = qw.QDoubleSpinBox()
         self.pitch_spin.setRange(1.0, 10000.0)
         self.pitch_spin.setDecimals(3)
         self.pitch_spin.setSuffix(" um")
         self.pitch_spin.setValue(float(values["pitch_um"]))
-        self.field_spin = pya.QDoubleSpinBox()
+        self.field_spin = qw.QDoubleSpinBox()
         self.field_spin.setRange(1.0, 10000.0)
         self.field_spin.setDecimals(3)
         self.field_spin.setSuffix(" um")
         self.field_spin.setValue(float(values["field_um"]))
-        self.npts_spin = pya.QSpinBox()
+        self.npts_spin = qw.QSpinBox()
         self.npts_spin.setRange(3, 64)
         self.npts_spin.setValue(int(values["npts"]))
-        self.mode_combo = pya.QComboBox()
+        self.mode_combo = qw.QComboBox()
         self.mode_combo.addItems(list(geometry.R_MODES))
         try:
             self.mode_combo.setCurrentIndex(list(geometry.R_MODES).index(values["r_mode"]))
         except Exception:
             pass
-        advanced_form = pya.QFormLayout()
+        advanced_form = qw.QFormLayout()
         advanced_form.addRow("Pitch", self.pitch_spin)
         advanced_form.addRow("Field size", self.field_spin)
         advanced_form.addRow("Pillar vertices", self.npts_spin)
@@ -128,57 +130,57 @@ class ChipBuilderDialog(pya.QDialog):
         self.advanced_group.setLayout(advanced_form)
         self.advanced_group.setVisible(False)
 
-        self.preview_btn = pya.QPushButton("Preview")
-        self.build_btn = pya.QPushButton("Build")
+        self.preview_btn = qw.QPushButton("Preview")
+        self.build_btn = qw.QPushButton("Build")
         self.build_btn.setDefault(True)
-        self.single_btn = pya.QPushButton("Single patch...")
-        self.close_btn = pya.QPushButton("Close")
+        self.single_btn = qw.QPushButton("Single patch...")
+        self.close_btn = qw.QPushButton("Close")
 
-        buttons = pya.QHBoxLayout()
+        buttons = qw.QHBoxLayout()
         buttons.addWidget(self.preview_btn)
         buttons.addWidget(self.build_btn)
         buttons.addWidget(self.single_btn)
         buttons.addStretch()
         buttons.addWidget(self.close_btn)
 
-        self.result_group = pya.QGroupBox("Result")
-        self.result_text = pya.QTextEdit()
+        self.result_group = qw.QGroupBox("Result")
+        self.result_text = qw.QTextEdit()
         self.result_text.setReadOnly(True)
         self.result_text.setMinimumHeight(130)
-        self.verify_btn = pya.QPushButton("Verify")
-        self.violations_btn = pya.QPushButton("Show violations")
-        self.export_btn = pya.QPushButton("Export views")
-        self.charts_btn = pya.QPushButton("Statistics")
+        self.verify_btn = qw.QPushButton("Verify")
+        self.violations_btn = qw.QPushButton("Show violations")
+        self.export_btn = qw.QPushButton("Export views")
+        self.charts_btn = qw.QPushButton("Statistics")
         for button in (self.verify_btn, self.violations_btn,
                        self.export_btn, self.charts_btn):
             button.setEnabled(False)
-        result_buttons = pya.QHBoxLayout()
+        result_buttons = qw.QHBoxLayout()
         result_buttons.addWidget(self.verify_btn)
         result_buttons.addWidget(self.violations_btn)
         result_buttons.addWidget(self.export_btn)
         result_buttons.addWidget(self.charts_btn)
         result_buttons.addStretch()
-        result_box = pya.QVBoxLayout()
+        result_box = qw.QVBoxLayout()
         result_box.addWidget(self.result_text)
         result_box.addLayout(result_buttons)
         self.result_group.setLayout(result_box)
         self.result_group.setVisible(False)
 
-        left_column = pya.QVBoxLayout()
+        left_column = qw.QVBoxLayout()
         left_column.addWidget(self.layout_group)
         left_column.addWidget(self.advanced_toggle)
         left_column.addWidget(self.advanced_group)
         left_column.addStretch()
 
-        right_column = pya.QVBoxLayout()
+        right_column = qw.QVBoxLayout()
         right_column.addWidget(self.defs_group)
         right_column.addStretch()
 
-        main_row = pya.QHBoxLayout()
+        main_row = qw.QHBoxLayout()
         main_row.addLayout(left_column, 0)
         main_row.addLayout(right_column, 1)
 
-        box = pya.QVBoxLayout()
+        box = qw.QVBoxLayout()
         box.addLayout(main_row)
         box.addLayout(buttons)
         box.addWidget(self.result_group)
@@ -430,8 +432,8 @@ class ChipBuilderDialog(pya.QDialog):
             count = 0
             for item in self._report["markers"]:
                 for box in item["geom"]:
-                    marker = pya.Marker()
-                    marker.set_box(pya.DBox(float(box[0]), float(box[1]),
+                    marker = klay.Marker()
+                    marker.set_box(kdb.DBox(float(box[0]), float(box[1]),
                                             float(box[2]), float(box[3])))
                     view.add_marker(marker)
                     count += 1

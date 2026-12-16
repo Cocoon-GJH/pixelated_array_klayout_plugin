@@ -14,10 +14,7 @@ dependency must never be reported as a pass, which is exactly the trap the old
 """
 import os
 
-try:                                        # inside KLayout / klayout -b -r
-    import pya
-except ImportError:                         # plain CPython with the pip klayout package
-    import klayout.db as pya
+import klayout.db as kdb
 
 from . import geometry, spec
 
@@ -46,7 +43,7 @@ def _um(box):
 
 def _intersect(a, b):
     """Intersection of two KLayout Box objects (returns an empty box if disjoint)."""
-    return pya.Box(max(a.left, b.left), max(a.bottom, b.bottom),
+    return kdb.Box(max(a.left, b.left), max(a.bottom, b.bottom),
                    min(a.right, b.right), min(a.top, b.top))
 
 
@@ -138,7 +135,7 @@ def run(gds, csv_path=None, report_path=None, cfg=None, table_text=None):
     label_dy_nm = int(round(float(resolved["label_dy_um"]) * 1000.0))
     mark_size_nm = int(round(float(resolved["mark_size_um"]) * 1000.0))
 
-    ly = pya.Layout()
+    ly = kdb.Layout()
     try:
         ly.read(gds)
     except Exception as exc:                 # unreadable file -> hard failure, stop here
@@ -152,7 +149,7 @@ def run(gds, csv_path=None, report_path=None, cfg=None, table_text=None):
           top.name if top else "")
 
     layers = {ly.get_info(li) for li in ly.layer_indexes()}
-    want = {pya.LayerInfo(1, 0), pya.LayerInfo(2, 0), pya.LayerInfo(3, 0)}
+    want = {kdb.LayerInfo(1, 0), kdb.LayerInfo(2, 0), kdb.LayerInfo(3, 0)}
     check("layers 1/0 (pillar), 2/0 (label), 3/0 (mark)",
           {str(l) for l in layers} == {str(l) for l in want},
           ", ".join(sorted(str(l) for l in layers)))
@@ -253,10 +250,10 @@ def run(gds, csv_path=None, report_path=None, cfg=None, table_text=None):
     for i, j, _g in bad:
         a, b = boxes[i], boxes[j]
         if j == i + 1:                         # horizontal neighbours
-            bad_geom.append(_um(pya.Box(min(a.right, b.left), min(a.bottom, b.bottom),
+            bad_geom.append(_um(kdb.Box(min(a.right, b.left), min(a.bottom, b.bottom),
                                         max(a.right, b.left), max(a.top, b.top))))
         else:                                  # vertical neighbours
-            bad_geom.append(_um(pya.Box(min(a.left, b.left), min(a.top, b.bottom),
+            bad_geom.append(_um(kdb.Box(min(a.left, b.left), min(a.top, b.bottom),
                                         max(a.right, b.right), max(a.bottom, b.top))))
     if gaps:
         detail = ("min %.3f um, max %.3f um, mean %.3f um"
@@ -345,9 +342,9 @@ def run(gds, csv_path=None, report_path=None, cfg=None, table_text=None):
     check("alignment marks match the resolved mark_grid",
           actual_marks == expected_marks,
           "%d mark(s), expected %d" % (len(actual_marks), len(expected_marks)),
-          geom=[_um(pya.Box(*b)) for b in actual_marks])
+          geom=[_um(kdb.Box(*b)) for b in actual_marks])
     check("no fiducial overlaps a pillar array",
-          not any(pya.Box(*b).overlaps(bx) for b in actual_marks for bx in boxes.values()),
+          not any(kdb.Box(*b).overlaps(bx) for b in actual_marks for bx in boxes.values()),
           "%d mark(s) checked" % len(actual_marks))
 
     # ---------------- pillar budget -------------------------------------------------

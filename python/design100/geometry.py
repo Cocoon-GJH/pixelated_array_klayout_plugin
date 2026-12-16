@@ -1,14 +1,11 @@
 """Pure geometry helpers for the pixelated array chip (all lengths in integer nm).
 
-This module has no GUI or PCell dependency beyond ``pya`` for polygon construction,
+This module has no GUI or PCell dependency beyond ``klayout.db`` for polygon construction,
 so it can be unit-tested from a plain batch script.
 """
 import math
 
-try:                       # inside KLayout / klayout -b -r
-    import pya
-except ImportError:        # plain CPython with the `klayout` pip package
-    import klayout.db as pya
+import klayout.db as kdb
 
 from . import font
 
@@ -55,8 +52,8 @@ def pillar_count(size_nm, pitch_nm):
 
 
 def to_polygon(pts):
-    """[(x, y), ...] (nm) -> pya.Polygon on the 1 nm grid."""
-    return pya.Polygon([pya.Point(int(x), int(y)) for (x, y) in pts])
+    """[(x, y), ...] (nm) -> kdb.Polygon on the 1 nm grid."""
+    return kdb.Polygon([kdb.Point(int(x), int(y)) for (x, y) in pts])
 
 
 def label_points(text, height_nm, track=0.2):

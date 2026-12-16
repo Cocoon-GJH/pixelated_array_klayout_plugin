@@ -1,7 +1,6 @@
 """Headless sanity test of the GUI module: everything must no-op without a main window.
 
-    klayout -b -r tests/smoke_ui.py
-    python tests/smoke_ui.py        # same expectation (pya from the pip package)
+    klayout -b -r tests/smoke_ui.py      # embedded KLayout (Qt widgets available)
 """
 import os
 import sys
