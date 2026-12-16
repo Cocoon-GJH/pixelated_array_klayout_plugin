@@ -19,10 +19,7 @@ KLayout PCell declarations.
 """
 import math
 
-try:                       # inside KLayout / klayout -b -r
-    import pya
-except ImportError:        # plain CPython with the `klayout` pip package
-    import klayout.db as pya
+import klayout.db as kdb
 
 from .geometry import (DBU, LAYER_PILLAR, LAYER_LABEL, LAYER_MARK,
                        R_MODES, pillar_points, pillar_count,
@@ -31,7 +28,7 @@ from .geometry import (DBU, LAYER_PILLAR, LAYER_LABEL, LAYER_MARK,
 # ------------------------------------------------------------------------------------
 # PCells
 # ------------------------------------------------------------------------------------
-class MetaPillar(pya.PCellDeclarationHelper):
+class MetaPillar(kdb.PCellDeclarationHelper):
     """One pillar: regular n-gon of radius r_nm (points on the 1 nm grid)."""
 
     def __init__(self):
@@ -39,7 +36,7 @@ class MetaPillar(pya.PCellDeclarationHelper):
         self.param("r_nm", self.TypeInt, "pillar radius R (nm)", default=90)
         self.param("npts", self.TypeInt, "polygon vertices", default=12)
         self.param("mode", self.TypeString, "radius definition", default="inscribed")
-        self.param("l_pillar", self.TypeLayer, "pillar layer", default=pya.LayerInfo(*LAYER_PILLAR))
+        self.param("l_pillar", self.TypeLayer, "pillar layer", default=kdb.LayerInfo(*LAYER_PILLAR))
 
     def display_text_impl(self):
         return "PILLAR_R%d_N%d" % (int(self.r_nm), int(self.npts))
@@ -56,7 +53,7 @@ class MetaPillar(pya.PCellDeclarationHelper):
             self.cell.shapes(self.layout.layer(self.l_pillar)).insert(to_polygon(pts))
 
 
-class PatchArray(pya.PCellDeclarationHelper):
+class PatchArray(kdb.PCellDeclarationHelper):
     """One design row: a regular array (AREF) of pillars, Px/Py/R from the table."""
 
     def __init__(self):
@@ -68,7 +65,7 @@ class PatchArray(pya.PCellDeclarationHelper):
         self.param("npts", self.TypeInt, "polygon vertices", default=12)
         self.param("mode", self.TypeString, "radius definition", default="inscribed")
         self.param("tag", self.TypeString, "instance tag (cell name)", default="")
-        self.param("l_pillar", self.TypeLayer, "pillar layer", default=pya.LayerInfo(*LAYER_PILLAR))
+        self.param("l_pillar", self.TypeLayer, "pillar layer", default=kdb.LayerInfo(*LAYER_PILLAR))
 
     def display_text_impl(self):
         if str(self.tag):
@@ -102,13 +99,13 @@ class PatchArray(pya.PCellDeclarationHelper):
             pillar.shapes(lay.layer(self.l_pillar)).insert(
                 to_polygon(pillar_points(self.r_nm, self.npts, self.mode)))
         # AREF: na steps of a = (0, Py) rows, nb steps of b = (Px, 0) columns
-        self.cell.insert(pya.CellInstArray(
-            pillar.cell_index(), pya.Trans(),
-            pya.Vector(0, int(self.py_nm)), pya.Vector(int(self.px_nm), 0),
+        self.cell.insert(kdb.CellInstArray(
+            pillar.cell_index(), kdb.Trans(),
+            kdb.Vector(0, int(self.py_nm)), kdb.Vector(int(self.px_nm), 0),
             ny, nx))
 
 
-class MetaLabel(pya.PCellDeclarationHelper):
+class MetaLabel(kdb.PCellDeclarationHelper):
     """Two-character patch id, vector font polygons (reference style)."""
 
     def __init__(self):
@@ -117,7 +114,7 @@ class MetaLabel(pya.PCellDeclarationHelper):
         self.param("h_um", self.TypeDouble, "glyph height (um)", default=7.0)
         self.param("track", self.TypeDouble, "glyph spacing (fraction of glyph width)",
                    default=0.2)
-        self.param("l_text", self.TypeLayer, "label layer", default=pya.LayerInfo(*LAYER_LABEL))
+        self.param("l_text", self.TypeLayer, "label layer", default=kdb.LayerInfo(*LAYER_LABEL))
 
     def display_text_impl(self):
         return "LABEL_%s" % str(self.text)
@@ -157,7 +154,7 @@ def make_library(name="Design100PCells",
                  description="design_100 metasurface patch chip PCells"):
     """Create and register a KLayout library holding the PCells (GUI usage)."""
 
-    class _Lib(pya.Library):
+    class _Lib(kdb.Library):
         def __init__(self):
             self.description = description
             for pname, cls in PCELL_CLASSES:
@@ -176,10 +173,9 @@ def install_library_once(name=LIBRARY_NAME, description=None):
     Safe to call from an autorun macro: KLayout runs those on every start, and
     re-registering a library replaces the object that existing cells may still refer to.
     """
-    existing = pya.Library.library_by_name(name)
+    existing = kdb.Library.library_by_name(name)
     if existing is not None:
         return existing
     if description is None:
         return make_library(name)
     return make_library(name, description)
-

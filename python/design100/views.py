@@ -5,7 +5,7 @@ follow any parameter change instead of being hard-coded coordinates.
 """
 import os
 
-import pya
+import klayout.db as kdb
 
 from . import spec
 
@@ -57,7 +57,7 @@ def build_boxes(ly):
 
 def export_view(view, box_um, path, width, height):
     """Zoom the view to ``box_um`` and save it as PNG."""
-    view.zoom_box(pya.DBox(*[float(v) for v in box_um]))
+    view.zoom_box(kdb.DBox(*[float(v) for v in box_um]))
     view.save_image(path, int(width), int(height))
     return path
 

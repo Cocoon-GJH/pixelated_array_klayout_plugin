@@ -29,10 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PKG_ROOT = os.path.dirname(os.path.dirname(HERE))      # <package>/python/design100 -> <package>
 DATA_DIR = os.path.join(PKG_ROOT, "data")
 
-try:                              # inside KLayout / klayout -b -r
-    import pya
-except ImportError:               # plain CPython with the pip `klayout` package
-    import klayout.db as pya
+import klayout.db as kdb
 
 from . import pcell
 from . import spec
@@ -123,7 +120,7 @@ def build(cfg, table_text=None, write_outputs=True):
     pitch_nm = resolved["pitch_nm"]
     field_nm = resolved["field_nm"]
 
-    ly = pya.Layout()
+    ly = kdb.Layout()
     ly.dbu = pcell.DBU
     pcell.register_pcells(ly)
     top = ly.create_cell(resolved["top_cell"])
@@ -142,7 +139,7 @@ def build(cfg, table_text=None, write_outputs=True):
             "px_nm": px, "py_nm": py, "r_nm": r,
             "size_um": resolved["field_um"], "npts": int(resolved["npts"]),
             "mode": resolved["r_mode"], "tag": "%02d" % idx,
-            "l_pillar": pya.LayerInfo(*pcell.LAYER_PILLAR),
+            "l_pillar": kdb.LayerInfo(*pcell.LAYER_PILLAR),
         })
         if patch is None:
             raise SystemExit("could not instantiate the PatchArray PCell")
@@ -150,21 +147,21 @@ def build(cfg, table_text=None, write_outputs=True):
         pbb = patch.bbox()
         x0 = int(round(cx - (pbb.left + pbb.right) / 2.0))
         y0 = int(round(cy - (pbb.bottom + pbb.top) / 2.0))
-        top.insert(pya.CellInstArray(patch.cell_index(), pya.Trans(x0, y0)))
+        top.insert(kdb.CellInstArray(patch.cell_index(), kdb.Trans(x0, y0)))
 
         # two-character id at the TOP-LEFT corner of the array, reference layout/style
         label = ly.create_cell("MetaLabel", {
             "text": "%02d" % idx,
             "h_um": resolved["label_h_um"],
             "track": float(resolved["label_track"]),
-            "l_text": pya.LayerInfo(*pcell.LAYER_LABEL),
+            "l_text": kdb.LayerInfo(*pcell.LAYER_LABEL),
         })
         # right-aligned, like the single reference glyph: its right edge stays 5 um
         # left of the array edge, a second digit simply extends further left
         lbl_w = label.bbox().width()
         lbl_x = int(round(x0 + pbb.left + resolved["label_right_um"] * 1000.0 - lbl_w))
         lbl_y = int(round(y0 + pbb.top + resolved["label_dy_um"] * 1000.0))
-        top.insert(pya.CellInstArray(label.cell_index(), pya.Trans(lbl_x, lbl_y)))
+        top.insert(kdb.CellInstArray(label.cell_index(), kdb.Trans(lbl_x, lbl_y)))
 
         table.append(dict(idx=idx, row=row, col=col, px_nm=px, py_nm=py, r_nm=r,
                           nx=nx, ny=ny, extent_x_um=ex / 1000.0, extent_y_um=ey / 1000.0,
@@ -269,16 +266,16 @@ def rename_cells(ly, table, npts):
 
 def add_marks(ly, top, cfg):
     """Fiducials on layer 3/0, positioned in the resolved ``rows x cols`` grid."""
-    li = ly.layer(pya.LayerInfo(*pcell.LAYER_MARK))
+    li = ly.layer(kdb.LayerInfo(*pcell.LAYER_MARK))
     box = int(round(cfg["mark_size_um"] * 1000.0))
     marks = []
     for (u, v) in cfg["mark_grid"]:
         cx, cy = spec.grid_to_nm(u, v, cfg["cols"], cfg["rows"], cfg["pitch_nm"])
-        top.shapes(li).insert(pya.Box(cx - box // 2, cy - box // 2,
+        top.shapes(li).insert(kdb.Box(cx - box // 2, cy - box // 2,
                                       cx + box // 2, cy + box // 2))
         marks.append(dict(kind="square", u=u, v=v, x_nm=cx, y_nm=cy, size_nm=box))
     if cfg["mark_centre"]:
-        top.shapes(li).insert(pya.Box(-5000, -5000, 5000, 5000))
+        top.shapes(li).insert(kdb.Box(-5000, -5000, 5000, 5000))
         marks.append(dict(kind="centre", u=None, v=None, x_nm=0, y_nm=0, size_nm=10000))
     return marks
 
@@ -340,7 +337,7 @@ def build_single_patch(px_nm, py_nm, r_nm, size_um=50.0, npts=12, mode="inscribe
     This is the "single patch" GUI action: the same rules as the full chip, but one
     field only, so a parameter change can be inspected immediately.
     """
-    ly = pya.Layout()
+    ly = kdb.Layout()
     ly.dbu = pcell.DBU
     pcell.register_pcells(ly)
     top = ly.create_cell(top_name)
@@ -348,20 +345,20 @@ def build_single_patch(px_nm, py_nm, r_nm, size_um=50.0, npts=12, mode="inscribe
     patch = ly.create_cell("PatchArray", {
         "px_nm": int(px_nm), "py_nm": int(py_nm), "r_nm": int(r_nm),
         "size_um": float(size_um), "npts": int(npts), "mode": mode, "tag": "single",
-        "l_pillar": pya.LayerInfo(*pcell.LAYER_PILLAR)})
+        "l_pillar": kdb.LayerInfo(*pcell.LAYER_PILLAR)})
     pbb = patch.bbox()
     x0 = -int(round((pbb.left + pbb.right) / 2.0))
     y0 = -int(round((pbb.bottom + pbb.top) / 2.0))
-    top.insert(pya.CellInstArray(patch.cell_index(), pya.Trans(x0, y0)))
+    top.insert(kdb.CellInstArray(patch.cell_index(), kdb.Trans(x0, y0)))
 
     if label:
         lbl = ly.create_cell("MetaLabel", {
             "text": str(label), "h_um": float(label_h_um), "track": 0.2,
-            "l_text": pya.LayerInfo(*pcell.LAYER_LABEL)})
+            "l_text": kdb.LayerInfo(*pcell.LAYER_LABEL)})
         lb = lbl.bbox()
         # right-aligned like the chip: right edge 5 um left of the array, bottom 1 um above
         lx = x0 + pbb.left - 5000 - lb.width()
         lyy = y0 + pbb.top + 1000
-        top.insert(pya.CellInstArray(lbl.cell_index(), pya.Trans(int(lx), int(lyy))))
+        top.insert(kdb.CellInstArray(lbl.cell_index(), kdb.Trans(int(lx), int(lyy))))
 
     return ly

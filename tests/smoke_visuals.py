@@ -12,7 +12,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PKG_ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(PKG_ROOT, "python"))
 
-import pya                                             # noqa: E402
+import klayout.db as kdb                               # noqa: E402
+import klayout.lay as klay                             # noqa: E402
 
 from design100 import build as chip_build, views, charts   # noqa: E402
 
@@ -28,7 +29,7 @@ def main():
         cfg["out_dir"] = out_dir
         chip_build.build(cfg)
 
-    ly = pya.Layout()
+    ly = kdb.Layout()
     ly.read(gds)
 
     print("== view boxes (um) ==")
@@ -36,7 +37,7 @@ def main():
     for name, box, w, h in boxes:
         print("  %-8s %-38s %dx%d" % (name, tuple(round(v, 2) for v in box), w, h))
 
-    lv = pya.LayoutView()
+    lv = klay.LayoutView()
     lv.show_layout(ly, False)
     written = views.export_all(lv, out_dir, prefix="view")
     for path in written:

@@ -3,7 +3,8 @@
 Only meaningful inside the KLayout application: without a main window (``klayout -b`` or
 plain Python) :func:`ask_patch_params` returns ``None`` instead of creating widgets.
 """
-import pya
+import klayout.lay as klay
+from klayout import QtWidgets as qw
 
 from . import geometry
 
@@ -13,7 +14,7 @@ DEFAULTS = dict(px_nm=308, py_nm=310, r_nm=54, size_um=50.0, npts=12, mode="insc
 
 def _has_gui():
     try:
-        return pya.Application.instance().main_window() is not None
+        return klay.Application.instance().main_window() is not None
     except Exception:
         return False
 
@@ -32,7 +33,7 @@ def _connect(widget, event, callback):
         return False
 
 
-class PatchDialog(pya.QDialog):
+class PatchDialog(qw.QDialog):
     """Ask for the parameters of one patch (Px / Py / R / field size / vertices / mode)."""
 
     def __init__(self, parent=None, defaults=None):
@@ -41,34 +42,34 @@ class PatchDialog(pya.QDialog):
         values.update(defaults or {})
         self.setWindowTitle("design_100: single patch")
 
-        self.px = pya.QSpinBox()
+        self.px = qw.QSpinBox()
         self.px.setRange(2, 5000)
         self.px.setValue(int(values["px_nm"]))
 
-        self.py = pya.QSpinBox()
+        self.py = qw.QSpinBox()
         self.py.setRange(2, 5000)
         self.py.setValue(int(values["py_nm"]))
 
-        self.r = pya.QSpinBox()
+        self.r = qw.QSpinBox()
         self.r.setRange(1, 2000)
         self.r.setValue(int(values["r_nm"]))
 
-        self.size = pya.QDoubleSpinBox()
+        self.size = qw.QDoubleSpinBox()
         self.size.setRange(1.0, 1000.0)
         self.size.setValue(float(values["size_um"]))
 
-        self.npts = pya.QSpinBox()
+        self.npts = qw.QSpinBox()
         self.npts.setRange(3, 64)
         self.npts.setValue(int(values["npts"]))
 
-        self.mode = pya.QComboBox()
+        self.mode = qw.QComboBox()
         self.mode.addItems(list(geometry.R_MODES))
         try:
             self.mode.setCurrentIndex(list(geometry.R_MODES).index(values["mode"]))
         except Exception:
             pass
 
-        form = pya.QFormLayout()
+        form = qw.QFormLayout()
         form.addRow("Px (nm)", self.px)
         form.addRow("Py (nm)", self.py)
         form.addRow("R (nm)", self.r)
@@ -76,16 +77,16 @@ class PatchDialog(pya.QDialog):
         form.addRow("polygon vertices", self.npts)
         form.addRow("radius mode", self.mode)
 
-        ok = pya.QPushButton("OK")
-        cancel = pya.QPushButton("Cancel")
+        ok = qw.QPushButton("OK")
+        cancel = qw.QPushButton("Cancel")
         _connect(ok, "clicked", self.accept)
         _connect(cancel, "clicked", self.reject)
 
-        buttons = pya.QHBoxLayout()
+        buttons = qw.QHBoxLayout()
         buttons.addWidget(ok)
         buttons.addWidget(cancel)
 
-        box = pya.QVBoxLayout()
+        box = qw.QVBoxLayout()
         box.addLayout(form)
         box.addLayout(buttons)
         self.setLayout(box)
